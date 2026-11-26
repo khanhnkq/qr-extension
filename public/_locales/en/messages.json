@@ -1,0 +1,42 @@
+{
+  "extName": {
+    "message": "QR Studio",
+    "description": "Extension name"
+  },
+  "extDescription": {
+    "message": "Create, customize, and decode QR codes locally from the current page, screen region, files, and clipboard.",
+    "description": "Extension description"
+  },
+  "cmdOpenPopup": {
+    "message": "Open QR Studio",
+    "description": "Shortcut command to open extension popup"
+  },
+  "cmdRegionSnip": {
+    "message": "Scan QR from screen region",
+    "description": "Shortcut command to start screen region QR scan"
+  },
+  "menuParent": {
+    "message": "QR Studio",
+    "description": "Parent context menu item"
+  },
+  "menuDecodeImage": {
+    "message": "Decode QR from this image",
+    "description": "Context menu item for image"
+  },
+  "menuCreateLink": {
+    "message": "Create QR for this link",
+    "description": "Context menu item for link"
+  },
+  "menuCreateSelection": {
+    "message": "Create QR for selection",
+    "description": "Context menu item for text selection"
+  },
+  "menuCreatePage": {
+    "message": "Create QR for this page",
+    "description": "Context menu item for current page"
+  },
+  "menuSnipScreen": {
+    "message": "Scan QR from screen region",
+    "description": "Context menu item to trigger region snip"
+  }
+}

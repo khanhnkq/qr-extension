@@ -1,0 +1,42 @@
+{
+  "extName": {
+    "message": "QR Studio",
+    "description": "Tên tiện ích"
+  },
+  "extDescription": {
+    "message": "Tạo, tùy biến và giải mã mã QR cục bộ từ trang web, vùng màn hình, tệp ảnh và clipboard.",
+    "description": "Mô tả tiện ích"
+  },
+  "cmdOpenPopup": {
+    "message": "Mở QR Studio",
+    "description": "Phím tắt mở popup tiện ích"
+  },
+  "cmdRegionSnip": {
+    "message": "Quét QR theo vùng màn hình",
+    "description": "Phím tắt quét QR theo vùng chọn"
+  },
+  "menuParent": {
+    "message": "QR Studio",
+    "description": "Menu chuột phải cha"
+  },
+  "menuDecodeImage": {
+    "message": "Giải mã QR từ ảnh này",
+    "description": "Menu chuột phải cho ảnh"
+  },
+  "menuCreateLink": {
+    "message": "Tạo QR cho liên kết này",
+    "description": "Menu chuột phải cho liên kết"
+  },
+  "menuCreateSelection": {
+    "message": "Tạo QR cho văn bản đã chọn",
+    "description": "Menu chuột phải cho văn bản bôi đen"
+  },
+  "menuCreatePage": {
+    "message": "Tạo QR cho trang này",
+    "description": "Menu chuột phải cho trang hiện tại"
+  },
+  "menuSnipScreen": {
+    "message": "Quét QR theo vùng màn hình",
+    "description": "Menu chuột phải kích hoạt quét vùng màn hình"
+  }
+}

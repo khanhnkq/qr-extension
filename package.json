@@ -1,0 +1,35 @@
+{
+  "name": "qr-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local QR code generator, customizer, and hybrid decoder Chrome extension",
+  "type": "module",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/build-extension.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "generate:icons": "node scripts/generate-icons.mjs"
+  },
+  "dependencies": {
+    "@tabler/icons-preact": "^3.53.0",
+    "jsqr": "^1.4.0",
+    "jszip": "^3.10.2",
+    "preact": "^10.29.8",
+    "qr-code-styling": "^1.9.2"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/preact": "^3.2.6",
+    "@types/chrome": "^0.3.8",
+    "jsdom": "^31.0.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  }
+}
