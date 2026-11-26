@@ -36,6 +36,10 @@ const NAPAS_SERVICE_ACCOUNT = 'QRIBFTTA';
 const VND_CURRENCY_CODE = '704';
 const COUNTRY_CODE_VN = 'VN';
 const MAX_TLV_VALUE_LENGTH = 99;
+// Tag 62 wraps subtag 08 (4-char TLV header), so max description length is 99 - 4 = 95.
+const MAX_VIETQR_DESCRIPTION_LENGTH = MAX_TLV_VALUE_LENGTH - 4;
+// Tag 38 has 44 fixed overhead chars around accountNumber (GUID, bank BIN, service code, and nested TLV headers).
+const MAX_VIETQR_ACCOUNT_LENGTH = MAX_TLV_VALUE_LENGTH - 44;
 
 /**
  * Computes EMVCo CRC-16/CCITT-FALSE checksum (polynomial 0x1021, init 0xFFFF).
@@ -67,6 +71,9 @@ function escapeVcardValue(value: string): string {
 }
 
 function formatTlv(tag: string, value: string): string {
+  if (value.length > MAX_TLV_VALUE_LENGTH) {
+    throw new Error(`EMVCo TLV tag ${tag} value exceeds ${MAX_TLV_VALUE_LENGTH} characters`);
+  }
   const length = String(value.length).padStart(2, '0');
   return `${tag}${length}${value}`;
 }
@@ -80,7 +87,8 @@ function normalizeVietQrAscii(value: string): string {
     .replace(/[^\x20-\x7E]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, MAX_TLV_VALUE_LENGTH);
+    .slice(0, MAX_VIETQR_DESCRIPTION_LENGTH)
+    .trim();
 }
 
 function sanitizeVietQrAmount(raw: string): { value: string; error?: string } {
@@ -200,8 +208,11 @@ function buildVietQrPayload(form: Extract<TemplateFormState, { kind: 'vietqr' }>
   if (!accountNumber || !/^[A-Za-z0-9]+$/.test(accountNumber)) {
     return { payload: '', error: 'Valid account number is required' };
   }
-  if (accountNumber.length > MAX_TLV_VALUE_LENGTH) {
-    return { payload: '', error: 'Account number is too long' };
+  if (accountNumber.length > MAX_VIETQR_ACCOUNT_LENGTH) {
+    return {
+      payload: '',
+      error: `Account number must be at most ${MAX_VIETQR_ACCOUNT_LENGTH} characters`,
+    };
   }
 
   const amountResult = sanitizeVietQrAmount(form.amount);

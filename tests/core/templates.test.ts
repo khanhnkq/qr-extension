@@ -271,5 +271,51 @@ describe('buildTemplatePayload', () => {
         description: '',
       }).error,
     ).toBeDefined();
+
+    expect(
+      buildTemplatePayload({
+        kind: 'vietqr',
+        bankBin: '970436',
+        accountNumber: '1'.repeat(56),
+        amount: '',
+        description: '',
+      }).error,
+    ).toBeDefined();
+  });
+
+  test('keeps nested EMVCo TLV tags 38 and 62 within 2-digit lengths at boundaries', () => {
+    const maxAccount = '9'.repeat(55);
+    const longVietnameseDesc =
+      'Thanh toán đơn hàng số ' + 'Cà phê sữa đá '.repeat(10);
+    const res = buildTemplatePayload({
+      kind: 'vietqr',
+      bankBin: '970436',
+      accountNumber: maxAccount,
+      amount: '50000',
+      description: longVietnameseDesc,
+    });
+    expect(res.error).toBeUndefined();
+
+    // Parse top-level EMVCo TLV tags to verify lengths are strictly 2-digit and cover full payload
+    let cursor = 0;
+    const tags: Array<{ tag: string; len: number; value: string }> = [];
+    while (cursor < res.payload.length) {
+      const tag = res.payload.slice(cursor, cursor + 2);
+      const lenStr = res.payload.slice(cursor + 2, cursor + 4);
+      expect(lenStr).toMatch(/^\d{2}$/);
+      const len = Number(lenStr);
+      const value = res.payload.slice(cursor + 4, cursor + 4 + len);
+      expect(value).toHaveLength(len);
+      tags.push({ tag, len, value });
+      cursor += 4 + len;
+    }
+    expect(cursor).toBe(res.payload.length);
+
+    const tag38 = tags.find((t) => t.tag === '38');
+    const tag62 = tags.find((t) => t.tag === '62');
+    expect(tag38?.len).toBe(99);
+    expect(tag62?.len).toBeLessThanOrEqual(99);
+    expect(tag62?.value.startsWith('08')).toBe(true);
+    expect(res.payload.slice(-4)).toBe(computeCrc16Ccitt(res.payload.slice(0, -4)));
   });
 });
