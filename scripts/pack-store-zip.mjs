@@ -56,6 +56,7 @@ const EXCLUDED_NAMES = new Set([
   'tests',
   'CHROMEWEBSTORE.md',
   'PRIVACY.md',
+  'store-assets',
   '.env',
   '.superpowers',
   '.DS_Store',

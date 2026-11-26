@@ -82,14 +82,14 @@ English
 
 | Asset | Dimensions | Status | Filename |
 |-------|-----------|--------|----------|
-| Store Icon [REQUIRED] | 128×128 PNG | Ready | `public/icons/icon-128.png` |
-| Screenshot 1 [REQUIRED] | 1280×800 or 640×400 | Pending | Needed (`1280×800` or `640×400`) |
-| Screenshot 2 [RECOMMENDED] | 1280×800 or 640×400 | Pending | Needed (`1280×800` or `640×400`) |
-| Screenshot 3 [RECOMMENDED] | 1280×800 or 640×400 | Pending | Needed (`1280×800` or `640×400`) |
-| Screenshot 4 | 1280×800 or 640×400 | Pending | Optional (`1280×800` or `640×400`) |
-| Screenshot 5 | 1280×800 or 640×400 | Pending | Optional (`1280×800` or `640×400`) |
-| Small Promo Tile [RECOMMENDED] | 440×280 | Pending | Optional (`440×280`) |
-| Marquee Promo Tile | 1400×560 | Pending | Optional (`1400×560`) |
+| Store Icon [REQUIRED] | 128×128 PNG | Ready | `store-assets/store-icon-128x128.png` |
+| Screenshot 1 [REQUIRED] | 1280×800 RGB PNG | Ready | `store-assets/screenshot-1-create-custom-qr-1280x800.png` |
+| Screenshot 2 [RECOMMENDED] | 1280×800 RGB PNG | Ready | `store-assets/screenshot-2-screen-region-snip-1280x800.png` |
+| Screenshot 3 [RECOMMENDED] | 1280×800 RGB PNG | Ready | `store-assets/screenshot-3-batch-studio-zip-1280x800.png` |
+| Screenshot 4 | 1280×800 RGB PNG | Ready | `store-assets/screenshot-4-context-menu-file-scan-1280x800.png` |
+| Screenshot 5 | 1280×800 RGB PNG | Ready | `store-assets/screenshot-5-templates-history-offline-1280x800.png` |
+| Small Promo Tile [RECOMMENDED] | 440×280 RGB PNG | Ready | `store-assets/promo-small-440x280.png` |
+| Marquee Promo Tile | 1400×560 RGB PNG | Ready | `store-assets/promo-marquee-1400x560.png` |
 
 ### Screenshot Notes
 All screenshots must be `1280×800` or `640×400` PNG or JPEG images without alpha transparency before uploading to the Chrome Web Store Developer Dashboard:
