@@ -12,7 +12,8 @@
     "build": "node scripts/build-extension.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "generate:icons": "node scripts/generate-icons.mjs"
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "pack:store": "node scripts/pack-store-zip.mjs"
   },
   "dependencies": {
     "@tabler/icons-preact": "^3.53.0",
