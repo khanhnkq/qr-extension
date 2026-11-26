@@ -327,7 +327,7 @@ No `host_permissions` or `optional_host_permissions` are declared in `public/man
 ## Privacy Policy
 
 **Privacy Policy URL** [REQUIRED]
-Publish `PRIVACY.md` on GitHub Pages (or a stable public HTTPS URL) and paste the live URL here before submitting to the Chrome Web Store.
+https://khanhnkq.github.io/qr-extension/PRIVACY
 
 ## Distribution
 
@@ -346,7 +346,7 @@ khanhnkq.24itb@vku.udn.vn
 khanhnkq.24itb@vku.udn.vn
 
 **Homepage URL** [RECOMMENDED]
-Repository / GitHub Pages URL (add before store submission)
+https://github.com/khanhnkq/qr-extension
 
 ## Version History
 
