@@ -1,6 +1,12 @@
-import { addHistoryEntry } from '../core/storage';
+import { addHistoryEntry, buildHistoryLabel } from '../core/storage';
 import type { DecodedQrResult, RuntimeMessage } from '../core/types';
-import { isSafeOpenableUrl } from '../core/url-safety';
+import {
+  classifyTabAccess,
+  isSafeOpenableUrl,
+  type TabAccessKind,
+} from '../core/url-safety';
+
+export { buildHistoryLabel, classifyTabAccess, type TabAccessKind };
 
 export const OFFSCREEN_DOCUMENT_PATH = 'src/offscreen/offscreen.html';
 export const SNIP_PAGE_PATH = 'src/snip/snip.html';
@@ -12,8 +18,6 @@ export const CAPTURE_BUSY_KEY = 'captureBusy';
 export const PENDING_SNIP_KEY = 'pendingSnipScreenshot';
 export const STUDIO_DRAFT_KEY = 'studioDraftContent';
 export const CAPTURE_LOCK_TTL_MS = 15_000;
-
-export type TabAccessKind = 'scriptable' | 'pdf-or-embed' | 'restricted';
 
 export interface SnipStartResult {
   mode: 'overlay' | 'snip-tab' | 'blocked';
@@ -31,30 +35,8 @@ interface OffscreenDecodeReply {
   error?: string;
 }
 
-const RESTRICTED_PROTOCOLS = new Set([
-  'chrome:',
-  'chrome-extension:',
-  'edge:',
-  'about:',
-  'devtools:',
-  'view-source:',
-]);
-
-const MAX_LABEL_LENGTH = 64;
-
 let offscreenCreatePromise: Promise<void> | null = null;
 let captureQueue: Promise<void> = Promise.resolve();
-
-/**
- * Formats QR text into a single-line history or modal label capped at 64 chars.
- */
-export function buildHistoryLabel(content: string): string {
-  const singleLine = content.replace(/\s+/g, ' ').trim();
-  if (singleLine.length <= MAX_LABEL_LENGTH) {
-    return singleLine || 'QR Code';
-  }
-  return `${singleLine.slice(0, MAX_LABEL_LENGTH - 3)}...`;
-}
 
 function normalizeDecodedResults(results: DecodedQrResult[]): DecodedQrResult[] {
   return results.map((item) => ({
@@ -71,48 +53,6 @@ async function saveScannedResults(results: DecodedQrResult[]): Promise<void> {
       label: buildHistoryLabel(item.text),
     });
   }
-}
-
-/**
- * Classifies whether a tab URL supports content-script injection, requires
- * the screenshot-based PDF/embed snip fallback, or is blocked by Chrome.
- */
-export function classifyTabAccess(url?: string): TabAccessKind {
-  if (!url || url.trim().length === 0) {
-    return 'restricted';
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(url.trim());
-  } catch {
-    return 'restricted';
-  }
-
-  const protocol = parsed.protocol.toLowerCase();
-  if (RESTRICTED_PROTOCOLS.has(protocol)) {
-    return 'restricted';
-  }
-
-  const hostname = parsed.hostname.toLowerCase();
-  const pathname = parsed.pathname.toLowerCase();
-
-  if (
-    hostname === 'chromewebstore.google.com' ||
-    (hostname === 'chrome.google.com' && pathname.startsWith('/webstore'))
-  ) {
-    return 'restricted';
-  }
-
-  if (pathname.endsWith('.pdf')) {
-    return 'pdf-or-embed';
-  }
-
-  if (protocol === 'http:' || protocol === 'https:') {
-    return 'scriptable';
-  }
-
-  return 'restricted';
 }
 
 async function createOffscreenIfNeeded(): Promise<void> {

@@ -5,6 +5,18 @@ export const MAX_UNPINNED_HISTORY = 100;
 const HISTORY_STORAGE_KEY = 'qr_studio_history';
 const SETTINGS_STORAGE_KEY = 'qr_studio_settings';
 const DEDUP_WINDOW_MS = 3000;
+const MAX_LABEL_LENGTH = 64;
+
+/**
+ * Formats QR text into a single-line history label capped at 64 chars.
+ */
+export function buildHistoryLabel(content: string): string {
+  const singleLine = content.replace(/\s+/g, ' ').trim();
+  if (singleLine.length <= MAX_LABEL_LENGTH) {
+    return singleLine || 'QR Code';
+  }
+  return `${singleLine.slice(0, MAX_LABEL_LENGTH - 3)}...`;
+}
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   locale: 'auto',

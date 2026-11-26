@@ -1,11 +1,12 @@
 import { IconHistory, IconPlus, IconScan } from '@tabler/icons-preact';
-import { useEffect, useState } from 'preact/hooks';
-import { resolveLocale } from '../core/i18n';
-import { t } from '../core/i18n';
+import { useCallback, useEffect, useState } from 'preact/hooks';
+import { resolveLocale, t } from '../core/i18n';
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from '../core/storage';
 import type { ExtensionSettings, HistoryEntry } from '../core/types';
 import CreateTab from './components/CreateTab';
 import Header from './components/Header';
+import HistoryTab from './components/HistoryTab';
+import ScanTab, { type ActiveTabSummary } from './components/ScanTab';
 import SettingsDrawer from './components/SettingsDrawer';
 
 type PopupTab = 'create' | 'scan' | 'history';
@@ -24,7 +25,9 @@ export default function App() {
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
   const [initialUrl, setInitialUrl] = useState('');
   const [initialFaviconUrl, setInitialFaviconUrl] = useState<string | undefined>(undefined);
+  const [currentTab, setCurrentTab] = useState<ActiveTabSummary | null>(null);
   const [restoreEntry, setRestoreEntry] = useState<HistoryEntry | null>(null);
+  const [historyRefreshToken, setHistoryRefreshToken] = useState(0);
 
   const uiLanguage =
     typeof chrome !== 'undefined' && chrome.i18n?.getUILanguage
@@ -49,17 +52,24 @@ export default function App() {
         try {
           const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
           const active = tabs[0];
-          if (mounted && active) {
-            if (isHttpUrl(active.url)) {
-              setInitialUrl(active.url ?? '');
-            }
-            if (active.favIconUrl) {
-              setInitialFaviconUrl(active.favIconUrl);
+          if (mounted) {
+            setCurrentTab({ id: active?.id, url: active?.url ?? '' });
+            if (active) {
+              if (isHttpUrl(active.url)) {
+                setInitialUrl(active.url ?? '');
+              }
+              if (active.favIconUrl) {
+                setInitialFaviconUrl(active.favIconUrl);
+              }
             }
           }
         } catch {
-          // Restricted pages or missing tab context fall back to empty URL
+          if (mounted) {
+            setCurrentTab({ url: '' });
+          }
         }
+      } else if (mounted) {
+        setCurrentTab({ url: '' });
       }
     };
 
@@ -79,6 +89,27 @@ export default function App() {
       void chrome.tabs.create({ url: chrome.runtime.getURL('src/studio/studio.html') });
     }
   };
+
+  const bumpHistoryRefresh = useCallback(() => {
+    setHistoryRefreshToken((token) => token + 1);
+  }, []);
+
+  const handleRestoreEntry = useCallback((entry: HistoryEntry) => {
+    setRestoreEntry({ ...entry });
+    setActiveTab('create');
+  }, []);
+
+  const handleRecreateQr = useCallback((content: string) => {
+    setRestoreEntry({
+      id: `scan-${Date.now()}`,
+      kind: 'scanned',
+      content,
+      label: content.slice(0, 60),
+      createdAt: Date.now(),
+      pinned: false,
+    });
+    setActiveTab('create');
+  }, []);
 
   const tabs: ReadonlyArray<{ id: PopupTab; label: string; Icon: typeof IconPlus }> = [
     { id: 'create', label: t('nav.create', locale), Icon: IconPlus },
@@ -131,7 +162,7 @@ export default function App() {
       </nav>
 
       <main class="flex-1 overflow-y-auto">
-        {activeTab === 'create' && (
+        <div class={activeTab === 'create' ? '' : 'hidden'}>
           <CreateTab
             initialUrl={initialUrl}
             initialFaviconUrl={initialFaviconUrl}
@@ -140,21 +171,29 @@ export default function App() {
             locale={locale}
             onSavedHistory={() => {
               setRestoreEntry(null);
+              bumpHistoryRefresh();
             }}
           />
-        )}
+        </div>
 
-        {activeTab === 'scan' && (
-          <div class="p-4 text-xs text-text-secondary" data-testid="scan-tab-placeholder">
-            {t('scan.pageSection', locale)}
-          </div>
-        )}
+        <div class={activeTab === 'scan' ? '' : 'hidden'}>
+          <ScanTab
+            activeTab={currentTab}
+            isActive={activeTab === 'scan'}
+            locale={locale}
+            onRecreateQr={handleRecreateQr}
+            onHistoryUpdated={bumpHistoryRefresh}
+          />
+        </div>
 
-        {activeTab === 'history' && (
-          <div class="p-4 text-xs text-text-secondary" data-testid="history-tab-placeholder">
-            {t('history.empty', locale)}
-          </div>
-        )}
+        <div class={activeTab === 'history' ? '' : 'hidden'}>
+          <HistoryTab
+            locale={locale}
+            isActive={activeTab === 'history'}
+            refreshToken={historyRefreshToken}
+            onRestoreEntry={handleRestoreEntry}
+          />
+        </div>
       </main>
     </div>
   );
