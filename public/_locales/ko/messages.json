@@ -1,0 +1,50 @@
+{
+  "extName": {
+    "message": "QR Studio - QR 코드 생성기 및 QR 스캐너",
+    "description": "Extension name"
+  },
+  "extShortName": {
+    "message": "QR Studio",
+    "description": "Short extension name"
+  },
+  "extDescription": {
+    "message": "로고 포함 QR 코드 생성, 화면 영역 QR 스캔, 웹페이지 및 이미지 파일, 클립보드 QR 해독을 100% 오프라인으로 빠르게 처리합니다.",
+    "description": "Extension description"
+  },
+  "extActionTitle": {
+    "message": "QR Studio - QR 코드 생성 및 스캔",
+    "description": "Toolbar button tooltip"
+  },
+  "cmdOpenPopup": {
+    "message": "QR Studio 열기",
+    "description": "Shortcut command to open extension popup"
+  },
+  "cmdRegionSnip": {
+    "message": "화면 영역에서 QR 스캔",
+    "description": "Shortcut command to start screen region QR scan"
+  },
+  "menuParent": {
+    "message": "QR Studio",
+    "description": "Parent context menu item"
+  },
+  "menuDecodeImage": {
+    "message": "이 이미지에서 QR 해독",
+    "description": "Context menu item for image"
+  },
+  "menuCreateLink": {
+    "message": "이 링크의 QR 생성",
+    "description": "Context menu item for link"
+  },
+  "menuCreateSelection": {
+    "message": "선택한 텍스트 QR 생성",
+    "description": "Context menu item for text selection"
+  },
+  "menuCreatePage": {
+    "message": "현재 페이지 QR 생성",
+    "description": "Context menu item for current page"
+  },
+  "menuSnipScreen": {
+    "message": "화면 영역에서 QR 스캔",
+    "description": "Context menu item to trigger region snip"
+  }
+}

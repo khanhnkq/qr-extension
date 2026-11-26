@@ -9,9 +9,32 @@ const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const RELEASE_DIR = path.join(ROOT_DIR, 'release');
 const OUTPUT_ZIP_PATH = path.join(RELEASE_DIR, 'qr-studio-cws.zip');
 
+const REQUIRED_LOCALES = ['en', 'vi', 'es', 'pt_BR', 'ja', 'ko', 'zh_CN', 'de', 'fr'];
+
+const REQUIRED_LOCALE_KEYS = [
+  'extName',
+  'extShortName',
+  'extDescription',
+  'extActionTitle',
+  'cmdOpenPopup',
+  'cmdRegionSnip',
+  'menuParent',
+  'menuDecodeImage',
+  'menuCreateLink',
+  'menuCreateSelection',
+  'menuCreatePage',
+  'menuSnipScreen',
+];
+
+const LOCALE_CHAR_LIMITS = {
+  extName: 75,
+  extShortName: 12,
+  extDescription: 132,
+};
+
 const REQUIRED_DIST_FILES = [
   'manifest.json',
-  '_locales/en/messages.json',
+  ...REQUIRED_LOCALES.map((locale) => `_locales/${locale}/messages.json`),
   'icons/icon-16.png',
   'icons/icon-32.png',
   'icons/icon-48.png',
@@ -45,6 +68,22 @@ function isExcludedRelativePath(relPosixPath) {
   );
 }
 
+function assertLocaleMessagesValid(locale, rawJson) {
+  const messages = JSON.parse(rawJson);
+  for (const key of REQUIRED_LOCALE_KEYS) {
+    const value = messages[key]?.message;
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new Error(`Locale "${locale}" is missing non-empty message for key "${key}"`);
+    }
+    const maxLen = LOCALE_CHAR_LIMITS[key];
+    if (typeof maxLen === 'number' && value.length > maxLen) {
+      throw new Error(
+        `Locale "${locale}" key "${key}" exceeds ${maxLen} chars (${value.length}): "${value}"`,
+      );
+    }
+  }
+}
+
 function assertDistValid() {
   if (!fs.existsSync(DIST_DIR) || !fs.statSync(DIST_DIR).isDirectory()) {
     throw new Error(`Build output directory not found: ${DIST_DIR}. Run "npm run build" first.`);
@@ -58,6 +97,14 @@ function assertDistValid() {
     if (fs.statSync(absPath).size === 0) {
       throw new Error(`Required extension asset in dist/ is empty: ${relPath}`);
     }
+  }
+
+  for (const locale of REQUIRED_LOCALES) {
+    const rawLocale = fs.readFileSync(
+      path.join(DIST_DIR, `_locales/${locale}/messages.json`),
+      'utf8',
+    );
+    assertLocaleMessagesValid(locale, rawLocale);
   }
 
   const manifestRaw = fs.readFileSync(path.join(DIST_DIR, 'manifest.json'), 'utf8');
@@ -120,6 +167,10 @@ async function verifyArchive(zipBuffer) {
     const data = await fileEntry.async('nodebuffer');
     if (data.length === 0) {
       throw new Error(`Verified zip entry is empty: ${relPath}`);
+    }
+    if (relPath.startsWith('_locales/') && relPath.endsWith('/messages.json')) {
+      const locale = relPath.split('/')[1];
+      assertLocaleMessagesValid(locale, data.toString('utf8'));
     }
   }
 

@@ -1,0 +1,50 @@
+{
+  "extName": {
+    "message": "QR Studio - QRコード作成・読み取りツール",
+    "description": "Extension name"
+  },
+  "extShortName": {
+    "message": "QR Studio",
+    "description": "Short extension name"
+  },
+  "extDescription": {
+    "message": "ロゴ入りQRコード作成、画面領域スキャン、Webページ・画像ファイル・クリップボードからのQR読み取りを完全オフラインで実行します。",
+    "description": "Extension description"
+  },
+  "extActionTitle": {
+    "message": "QR Studio - QRコード作成・スキャン",
+    "description": "Toolbar button tooltip"
+  },
+  "cmdOpenPopup": {
+    "message": "QR Studio を開く",
+    "description": "Shortcut command to open extension popup"
+  },
+  "cmdRegionSnip": {
+    "message": "画面領域からQRを読み取る",
+    "description": "Shortcut command to start screen region QR scan"
+  },
+  "menuParent": {
+    "message": "QR Studio",
+    "description": "Parent context menu item"
+  },
+  "menuDecodeImage": {
+    "message": "この画像からQRを読み取る",
+    "description": "Context menu item for image"
+  },
+  "menuCreateLink": {
+    "message": "このリンクのQRを作成",
+    "description": "Context menu item for link"
+  },
+  "menuCreateSelection": {
+    "message": "選択テキストのQRを作成",
+    "description": "Context menu item for text selection"
+  },
+  "menuCreatePage": {
+    "message": "このページのQRを作成",
+    "description": "Context menu item for current page"
+  },
+  "menuSnipScreen": {
+    "message": "画面領域からQRを読み取る",
+    "description": "Context menu item to trigger region snip"
+  }
+}

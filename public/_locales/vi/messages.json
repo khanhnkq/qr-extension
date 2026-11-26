@@ -1,11 +1,19 @@
 {
   "extName": {
-    "message": "QR Studio",
+    "message": "QR Studio - Tạo Mã QR Có Logo & Quét Mã QR",
     "description": "Tên tiện ích"
   },
+  "extShortName": {
+    "message": "QR Studio",
+    "description": "Tên rút gọn của tiện ích"
+  },
   "extDescription": {
-    "message": "Tạo, tùy biến và giải mã mã QR cục bộ từ trang web, vùng màn hình, tệp ảnh và clipboard.",
+    "message": "Tạo mã QR có logo, VietQR, Wi-Fi và đọc, quét mã QR từ màn hình, trang web, file ảnh hoặc clipboard. Chạy nhanh 100% offline.",
     "description": "Mô tả tiện ích"
+  },
+  "extActionTitle": {
+    "message": "QR Studio - Tạo & Quét Mã QR",
+    "description": "Tiêu đề nút thanh công cụ"
   },
   "cmdOpenPopup": {
     "message": "Mở QR Studio",

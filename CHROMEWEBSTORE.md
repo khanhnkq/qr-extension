@@ -5,38 +5,69 @@
 ## Store Listing
 
 **Extension Name** [REQUIRED]
-QR Studio
+QR Studio - QR Code Generator & QR Scanner
 
 **Short Description** [REQUIRED]
-Create, customize, and decode QR codes locally from the current page, screen region, files, and clipboard.
+QR code generator, QR scanner & QR reader. Scan QR from screen, web pages or images, and create custom QR codes with logo offline.
 
 **Detailed Description** [REQUIRED]
-QR Studio lets you generate, customize, and decode QR codes directly in your browser without sending your data to external servers.
+QR Studio is a fast, offline QR code generator, QR code scanner, and QR code reader built for everyday browser workflows without sending your data to external servers.
 
-Create custom QR codes in seconds
-Generate QR codes for the current tab URL, plain text, Wi-Fi networks, vCard contacts, email messages, SMS, and VietQR bank transfers.
-Customize dot and corner shapes, foreground and background colors, two-color gradients, transparent backgrounds, quiet-zone margins, error correction levels, and a centered logo image.
-Review automatic contrast checks before exporting so your QR codes remain easy to scan.
-Download individual QR codes as PNG or SVG files, or copy the QR image directly to your clipboard.
-Open the full-page Studio to batch-generate multiple QR codes from pasted lists or CSV files and export them together in a single ZIP archive.
+Create custom QR codes with logo in seconds
+Generate QR codes for the current tab URL, plain text, Wi-Fi login networks, vCard digital business cards, email messages, SMS, and VietQR bank transfers.
+Customize dot and corner shapes, foreground and background colors, two-color gradients, transparent backgrounds, quiet-zone margins, error correction levels, and a centered logo image or website favicon.
+Check automatic contrast validation before saving so your custom QR codes remain reliable to scan on screens and printouts.
+Download QR codes as high-resolution PNG images or crisp vector SVG files, or copy the QR code image directly to your clipboard.
+Open the full-page Studio for batch QR code generation from pasted lists or CSV files and export all generated QR codes in one ZIP file.
 
-Scan and decode QR codes anywhere
-Detect and decode QR codes displayed on the current web page with one click.
-Drag to select any region of your screen and decode a QR code from the captured area, including inside PDF viewers and video frames.
-Right-click any image on a page to decode its QR code, or right-click a link, selected text, or page to turn it into a QR code.
-Upload or drag and drop an image file, or paste an image from your clipboard, to decode it immediately.
-Review decoded content with safety warnings for unusual links, copy the result in one click, or open verified URLs directly.
+Scan and read QR codes from screen, web pages, files, and clipboard
+Detect QR codes already displayed on the current web page with one click from the popup.
+Use screen region scan to drag and capture any part of your browser tab and decode QR codes inside PDF viewers, video frames, canvases, or background images.
+Right-click any image on a web page to decode its QR code immediately, or right-click a link, selected text, or page to generate a QR code on the spot.
+Upload or drag and drop PNG, JPG, WebP, or SVG image files, or paste a screenshot from your clipboard to read single or multiple QR codes instantly.
+Review decoded results with safety checks for non-standard links, copy decoded text in one click, or open verified web links directly.
 
-Local history and conveniences
-Browse recently created and scanned QR codes saved locally on your device, with search, pin/unpin, quick copy, individual entry deletion, and one-click clearing of unpinned history.
-Configure extension settings including Language (Auto / English / Vietnamese), Default export format (PNG / SVG), Default PNG size (256 / 512 / 1024 / 2048 px), and Default error correction (L / M / Q / H).
-Use Alt+Q to open QR Studio or Alt+Shift+Q to start a screen region scan right away.
+Local QR history and keyboard shortcuts
+Browse recently created and decoded QR codes stored locally on your device, complete with search, pin/unpin, quick copy, individual deletion, and clearing unpinned history.
+Adjust extension preferences including Language (Auto / English / Vietnamese), Default export format (PNG / SVG), Default PNG size (256 / 512 / 1024 / 2048 px), and Default error correction (L / M / Q / H).
+Press Alt+Q to open the QR generator popup or Alt+Shift+Q to start a screen region QR scan right away.
 
 Privacy by design
-All QR generation, customization, image decoding, and history storage run locally on your device. No account is required, and the extension includes no analytics, ads, or tracking.
+All QR code generation, logo customization, image decoding, and history storage happen locally on your device. No account is required, and there are no ads, trackers, or analytics.
 
 Support and feedback
 For questions, bug reports, or privacy inquiries, contact khanhnkq.24itb@vku.udn.vn.
+
+### Localized Store Listing (`vi` — Tiếng Việt)
+
+**Extension Name (vi)**
+QR Studio - Tạo Mã QR Có Logo & Quét Mã QR
+
+**Short Description (vi)**
+Tạo mã QR có logo, VietQR, Wi-Fi và đọc, quét mã QR từ màn hình, trang web, file ảnh hoặc clipboard. Chạy nhanh 100% offline.
+
+**Detailed Description (vi)**
+QR Studio là công cụ tạo mã QR, tạo mã QR có logo và quét mã QR hoạt động 100% offline ngay trên trình duyệt, giúp bạn thao tác nhanh và bảo mật dữ liệu tuyệt đối.
+
+Tạo mã QR tùy biến và chèn logo nhanh chóng
+Tạo mã QR tức thì cho URL tab đang mở, văn bản, mạng Wi-Fi, danh thiếp vCard, Email, SMS và chuyển khoản VietQR.
+Tùy chỉnh màu sắc, dải màu gradient, nền trong suốt, kiểu chấm/góc mắt, mức sửa lỗi và chèn logo thương hiệu hoặc favicon của trang web vào giữa mã QR.
+Tự động kiểm tra độ tương phản màu để đảm bảo mã QR luôn sắc nét và dễ quét trước khi tải PNG độ phân giải cao, xuất file SVG vector hoặc copy ảnh trực tiếp.
+Hỗ trợ tạo mã QR hàng loạt từ danh sách hoặc file CSV và tải về toàn bộ trong một file ZIP.
+
+Đọc và quét mã QR từ màn hình, web, file ảnh và clipboard
+Tự nhận diện mã QR xuất hiện trên trang web hiện tại chỉ với một cú bấm mở popup.
+Quét QR theo vùng màn hình: kéo chuột khoanh trực tiếp bất kỳ vùng nào trên tab đang xem để giải mã, kể cả mã QR nằm trong file PDF, video hoặc ảnh nền.
+Bấm chuột phải vào ảnh trên web để giải mã QR ngay tại chỗ, hoặc chuột phải vào liên kết, đoạn chữ bôi đen hay trang web để tạo mã QR nhanh.
+Hỗ trợ kéo thả file ảnh hoặc nhấn Ctrl+V / Cmd+V dán ảnh chụp màn hình từ clipboard để giải mã tức thì.
+
+Lịch sử cục bộ và phím tắt tiện lợi
+Lưu lại lịch sử các mã đã tạo và đã quét ngay trên máy với tìm kiếm, ghim mã hay dùng, copy nhanh và xóa linh hoạt.
+Nhấn Alt+Q để mở nhanh popup hoặc Alt+Shift+Q để bật công cụ kéo chọn vùng quét mã QR ngay lập tức.
+
+## Bundled Store Locales in ZIP
+
+All 9 locales are bundled under `_locales/` inside `release/qr-studio-cws.zip` (`en`, `vi`, `es`, `pt_BR`, `ja`, `ko`, `zh_CN`, `de`, `fr`) so Chrome Web Store indexes native search queries across regions automatically.
 
 **Category** [REQUIRED]
 Productivity

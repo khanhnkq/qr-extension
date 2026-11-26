@@ -1,0 +1,50 @@
+{
+  "extName": {
+    "message": "QR Studio - 二维码生成器与二维码扫描器",
+    "description": "Extension name"
+  },
+  "extShortName": {
+    "message": "QR Studio",
+    "description": "Short extension name"
+  },
+  "extDescription": {
+    "message": "离线创建带Logo的个性化二维码，支持屏幕区域截屏扫描、网页自动识别、图片文件及剪贴板二维码解码，快捷高效。",
+    "description": "Extension description"
+  },
+  "extActionTitle": {
+    "message": "QR Studio - 二维码生成与扫描",
+    "description": "Toolbar button tooltip"
+  },
+  "cmdOpenPopup": {
+    "message": "打开 QR Studio",
+    "description": "Shortcut command to open extension popup"
+  },
+  "cmdRegionSnip": {
+    "message": "框选屏幕区域扫描二维码",
+    "description": "Shortcut command to start screen region QR scan"
+  },
+  "menuParent": {
+    "message": "QR Studio",
+    "description": "Parent context menu item"
+  },
+  "menuDecodeImage": {
+    "message": "解码此图片中的二维码",
+    "description": "Context menu item for image"
+  },
+  "menuCreateLink": {
+    "message": "为此链接生成二维码",
+    "description": "Context menu item for link"
+  },
+  "menuCreateSelection": {
+    "message": "为选中文本生成二维码",
+    "description": "Context menu item for text selection"
+  },
+  "menuCreatePage": {
+    "message": "为当前页面生成二维码",
+    "description": "Context menu item for current page"
+  },
+  "menuSnipScreen": {
+    "message": "框选屏幕区域扫描二维码",
+    "description": "Context menu item to trigger region snip"
+  }
+}

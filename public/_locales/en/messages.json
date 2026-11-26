@@ -1,11 +1,19 @@
 {
   "extName": {
-    "message": "QR Studio",
+    "message": "QR Studio - QR Code Generator & QR Scanner",
     "description": "Extension name"
   },
+  "extShortName": {
+    "message": "QR Studio",
+    "description": "Short extension name"
+  },
   "extDescription": {
-    "message": "Create, customize, and decode QR codes locally from the current page, screen region, files, and clipboard.",
+    "message": "QR code generator, QR scanner & QR reader. Scan QR from screen, web pages or images, and create custom QR codes with logo offline.",
     "description": "Extension description"
+  },
+  "extActionTitle": {
+    "message": "QR Studio - QR Code Generator & Scanner",
+    "description": "Toolbar button tooltip"
   },
   "cmdOpenPopup": {
     "message": "Open QR Studio",

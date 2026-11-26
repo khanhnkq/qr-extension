@@ -1,0 +1,50 @@
+{
+  "extName": {
+    "message": "QR Studio - Gerador e Leitor de Código QR",
+    "description": "Extension name"
+  },
+  "extShortName": {
+    "message": "QR Studio",
+    "description": "Short extension name"
+  },
+  "extDescription": {
+    "message": "Gerador de código QR com logo e leitor QR offline. Leia códigos QR da tela, páginas web, imagens ou área de transferência rápido.",
+    "description": "Extension description"
+  },
+  "extActionTitle": {
+    "message": "QR Studio - Gerador e Leitor QR",
+    "description": "Toolbar button tooltip"
+  },
+  "cmdOpenPopup": {
+    "message": "Abrir QR Studio",
+    "description": "Shortcut command to open extension popup"
+  },
+  "cmdRegionSnip": {
+    "message": "Ler QR de região da tela",
+    "description": "Shortcut command to start screen region QR scan"
+  },
+  "menuParent": {
+    "message": "QR Studio",
+    "description": "Parent context menu item"
+  },
+  "menuDecodeImage": {
+    "message": "Decodificar QR desta imagem",
+    "description": "Context menu item for image"
+  },
+  "menuCreateLink": {
+    "message": "Criar QR para este link",
+    "description": "Context menu item for link"
+  },
+  "menuCreateSelection": {
+    "message": "Criar QR para a seleção",
+    "description": "Context menu item for text selection"
+  },
+  "menuCreatePage": {
+    "message": "Criar QR para esta página",
+    "description": "Context menu item for current page"
+  },
+  "menuSnipScreen": {
+    "message": "Ler QR de região da tela",
+    "description": "Context menu item to trigger region snip"
+  }
+}
