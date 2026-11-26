@@ -64,6 +64,9 @@ const EN_MESSAGES = {
   'action.chooseFile': 'Choose file',
   'action.cancel': 'Cancel',
   'action.confirm': 'Continue',
+  'action.exportFailed': 'Action failed — please try again.',
+  'action.clipboardUnsupported': 'Clipboard image copy is not supported in this context.',
+  'preview.emptyPrompt': 'Enter content to generate QR',
 
   'style.sectionTitle': 'Customize & Logo',
   'style.foreground': 'QR color',
@@ -211,6 +214,9 @@ const VI_MESSAGES: Record<MessageKey, string> = {
   'action.chooseFile': 'Chọn file',
   'action.cancel': 'Hủy',
   'action.confirm': 'Tiếp tục',
+  'action.exportFailed': 'Thao tác thất bại — vui lòng thử lại.',
+  'action.clipboardUnsupported': 'Trình duyệt không hỗ trợ sao chép ảnh vào clipboard.',
+  'preview.emptyPrompt': 'Nhập nội dung để tạo mã QR',
 
   'style.sectionTitle': 'Tùy biến & Logo',
   'style.foreground': 'Màu mã QR',

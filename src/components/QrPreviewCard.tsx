@@ -11,7 +11,7 @@ export interface QrPreviewCardProps {
   error?: string;
   defaultSize: number;
   locale: SupportedLocale;
-  onSaveHistory?: () => void;
+  onSaveHistory?: () => Promise<void> | void;
   previewSize?: number;
 }
 
@@ -30,6 +30,13 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   }, 1000);
 }
 
+function formatActionError(err: unknown, locale: SupportedLocale): string {
+  if (err instanceof Error && err.message.trim().length > 0) {
+    return err.message;
+  }
+  return t('action.exportFailed', locale);
+}
+
 /**
  * Shared live QR SVG preview card with PNG copy, PNG/SVG download, and history save actions.
  */
@@ -45,13 +52,18 @@ export default function QrPreviewCard({
   const sizeSelectId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const [exportSize, setExportSize] = useState<number>(defaultSize);
-  const [busyAction, setBusyAction] = useState<'copy' | 'png' | 'svg' | null>(null);
+  const [busyAction, setBusyAction] = useState<'copy' | 'png' | 'svg' | 'save' | null>(null);
   const [copiedFeedback, setCopiedFeedback] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     setExportSize(defaultSize);
   }, [defaultSize]);
+
+  useEffect(() => {
+    setActionError(null);
+  }, [payload, error]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -75,17 +87,21 @@ export default function QrPreviewCard({
   const handleCopyPng = async () => {
     if (!canExport || busyAction) return;
     setBusyAction('copy');
+    setActionError(null);
     try {
       const blob = await renderQrBlob(payload, style, 'png', exportSize);
       if (
-        typeof navigator !== 'undefined' &&
-        navigator.clipboard?.write &&
-        typeof ClipboardItem !== 'undefined'
+        typeof navigator === 'undefined' ||
+        !navigator.clipboard?.write ||
+        typeof ClipboardItem === 'undefined'
       ) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        setCopiedFeedback(true);
-        setTimeout(() => setCopiedFeedback(false), 1500);
+        throw new Error(t('action.clipboardUnsupported', locale));
       }
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      setCopiedFeedback(true);
+      setTimeout(() => setCopiedFeedback(false), 1500);
+    } catch (err) {
+      setActionError(formatActionError(err, locale));
     } finally {
       setBusyAction(null);
     }
@@ -94,19 +110,30 @@ export default function QrPreviewCard({
   const handleDownload = async (format: 'png' | 'svg') => {
     if (!canExport || busyAction) return;
     setBusyAction(format);
+    setActionError(null);
     try {
       const blob = await renderQrBlob(payload, style, format, exportSize);
       triggerBlobDownload(blob, `qr-code-${exportSize}.${format}`);
+    } catch (err) {
+      setActionError(formatActionError(err, locale));
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleSave = () => {
-    if (!canExport || !onSaveHistory) return;
-    onSaveHistory();
-    setSavedFeedback(true);
-    setTimeout(() => setSavedFeedback(false), 1500);
+  const handleSave = async () => {
+    if (!canExport || !onSaveHistory || busyAction) return;
+    setBusyAction('save');
+    setActionError(null);
+    try {
+      await onSaveHistory();
+      setSavedFeedback(true);
+      setTimeout(() => setSavedFeedback(false), 1500);
+    } catch (err) {
+      setActionError(formatActionError(err, locale));
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   return (
@@ -116,7 +143,7 @@ export default function QrPreviewCard({
           <div
             ref={containerRef}
             data-testid="qr-preview-canvas"
-            class="flex items-center justify-center bg-white rounded-[4px] overflow-hidden"
+            class="flex items-center justify-center bg-white rounded-[6px] overflow-hidden"
             style={{ width: `${previewSize}px`, height: `${previewSize}px` }}
           />
         ) : (
@@ -124,12 +151,12 @@ export default function QrPreviewCard({
             class="flex items-center justify-center text-center px-3 text-xs text-text-muted bg-surface border border-dashed border-border rounded-[6px]"
             style={{ width: `${previewSize}px`, height: `${previewSize}px` }}
           >
-            {error ?? 'Enter content to generate QR'}
+            {error ?? t('preview.emptyPrompt', locale)}
           </div>
         )}
       </div>
 
-      <div class="flex items-end gap-1.5">
+      <div class="flex flex-wrap items-end gap-1.5">
         <div class="flex flex-col gap-1 w-20 shrink-0">
           <label htmlFor={sizeSelectId} class="block text-[10px] font-medium text-text-secondary">
             {t('style.exportSize', locale)}
@@ -185,7 +212,7 @@ export default function QrPreviewCard({
         {onSaveHistory && (
           <button
             type="button"
-            disabled={!canExport}
+            disabled={!canExport || busyAction !== null}
             onClick={handleSave}
             class="h-8 px-2 inline-flex items-center justify-center gap-1 text-[11px] font-medium rounded-[6px] border border-border bg-surface text-text-primary hover:bg-surface-muted disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
@@ -198,6 +225,15 @@ export default function QrPreviewCard({
           </button>
         )}
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          class="px-2.5 py-1.5 text-[11px] text-danger bg-danger-bg border border-danger/30 rounded-[6px]"
+        >
+          {actionError}
+        </div>
+      )}
     </div>
   );
 }

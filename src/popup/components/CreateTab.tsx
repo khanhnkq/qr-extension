@@ -8,6 +8,7 @@ import { t } from '../../core/i18n';
 import { DEFAULT_QR_STYLE, normalizeStyleForQr } from '../../core/qr-encoder';
 import { addHistoryEntry } from '../../core/storage';
 import { buildTemplatePayload } from '../../core/templates';
+import { isSafeOpenableUrl } from '../../core/url-safety';
 import type {
   ExtensionSettings,
   HistoryEntry,
@@ -73,10 +74,13 @@ export default function CreateTab({
   useEffect(() => {
     if (!restoreEntry) return;
     userEditedRef.current = true;
-    if (restoreEntry.templateKind === 'text') {
-      setForm({ kind: 'text', text: restoreEntry.content });
-    } else {
+    const isUrlRestore =
+      restoreEntry.templateKind === 'url' ||
+      (restoreEntry.templateKind === undefined && isSafeOpenableUrl(restoreEntry.content));
+    if (isUrlRestore) {
       setForm({ kind: 'url', url: restoreEntry.content });
+    } else {
+      setForm({ kind: 'text', text: restoreEntry.content });
     }
     if (restoreEntry.style) {
       setStyle(normalizeStyleForQr(restoreEntry.style));
@@ -120,9 +124,7 @@ export default function CreateTab({
         error={error}
         defaultSize={settings.defaultExportSize}
         locale={locale}
-        onSaveHistory={() => {
-          void handleSaveHistory();
-        }}
+        onSaveHistory={handleSaveHistory}
       />
 
       <div class="border border-border rounded-[8px] bg-surface">

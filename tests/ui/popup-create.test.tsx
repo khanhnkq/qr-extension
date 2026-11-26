@@ -2,7 +2,19 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import App from '../../src/popup/App';
 import CreateTab from '../../src/popup/components/CreateTab';
+import QrPreviewCard from '../../src/components/QrPreviewCard';
+import { DEFAULT_QR_STYLE, renderQrBlob } from '../../src/core/qr-encoder';
 import { DEFAULT_SETTINGS } from '../../src/core/storage';
+
+vi.mock('../../src/core/qr-encoder', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/core/qr-encoder')>();
+  return {
+    ...actual,
+    renderQrBlob: vi.fn((...args: Parameters<typeof actual.renderQrBlob>) =>
+      actual.renderQrBlob(...args),
+    ),
+  };
+});
 
 const EMOJI_REGEX = /\p{Extended_Pictographic}/u;
 
@@ -199,5 +211,105 @@ describe('Popup CreateTab & Shell', () => {
       expect(screen.getByRole('button', { name: 'Quét QR' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Lịch sử' })).toBeTruthy();
     });
+  });
+
+  test('QrPreviewCard catches clipboard and renderQrBlob rejections and awaits onSaveHistory', async () => {
+    const unhandledErrors: unknown[] = [];
+    const onUnhandled = (event: PromiseRejectionEvent) => {
+      unhandledErrors.push(event.reason);
+    };
+    window.addEventListener('unhandledrejection', onUnhandled);
+
+    const originalClipboard = navigator.clipboard;
+    const originalClipboardItem = globalThis.ClipboardItem;
+
+    try {
+      const writeMock = vi.fn().mockRejectedValueOnce(new Error('Clipboard write denied'));
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { write: writeMock },
+      });
+      (globalThis as { ClipboardItem?: unknown }).ClipboardItem = class MockClipboardItem {
+        constructor(public readonly items: Record<string, Blob>) {}
+      };
+
+      let resolveSave!: () => void;
+      const savePromise = new Promise<void>((resolve) => {
+        resolveSave = resolve;
+      });
+      const onSaveHistory = vi.fn(() => savePromise);
+
+      render(
+        <QrPreviewCard
+          payload="https://example.com"
+          style={DEFAULT_QR_STYLE}
+          defaultSize={512}
+          locale="en"
+          onSaveHistory={onSaveHistory}
+        />,
+      );
+
+      // 1) navigator.clipboard.write rejects -> inline error alert, no unhandled rejection
+      vi.mocked(renderQrBlob).mockResolvedValueOnce(new Blob(['png'], { type: 'image/png' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy image' }));
+
+      const clipboardAlert = await screen.findByRole('alert');
+      expect(clipboardAlert.textContent).toContain('Clipboard write denied');
+      expect(unhandledErrors).toHaveLength(0);
+
+      // 2) renderQrBlob rejects on download -> inline error alert and button re-enabled
+      vi.mocked(renderQrBlob).mockRejectedValueOnce(new Error('PNG render failed'));
+      const pngBtn = screen.getByRole('button', { name: 'PNG' }) as HTMLButtonElement;
+      fireEvent.click(pngBtn);
+
+      const renderAlert = await screen.findByRole('alert');
+      expect(renderAlert.textContent).toContain('PNG render failed');
+      await waitFor(() => {
+        expect(pngBtn.disabled).toBe(false);
+      });
+      expect(unhandledErrors).toHaveLength(0);
+
+      // 3) onSaveHistory is awaited before showing "Saved"
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSaveHistory).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: 'Saved' })).toBeNull();
+      resolveSave();
+      await screen.findByRole('button', { name: 'Saved' });
+    } finally {
+      window.removeEventListener('unhandledrejection', onUnhandled);
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: originalClipboard,
+      });
+      (globalThis as { ClipboardItem?: unknown }).ClipboardItem = originalClipboardItem;
+    }
+  });
+
+  test('restoreEntry with templateKind vcard restores into multiline text template rather than url', async () => {
+    const vcardPayload = 'BEGIN:VCARD\nVERSION:3.0\nFN:Ada Lovelace\nEND:VCARD';
+    const onSavedHistory = vi.fn();
+
+    render(
+      <CreateTab
+        initialUrl="https://example.com"
+        restoreEntry={{
+          id: 'hist-1',
+          kind: 'created',
+          content: vcardPayload,
+          label: 'Ada Lovelace',
+          createdAt: 1700000000000,
+          pinned: false,
+          templateKind: 'vcard',
+        }}
+        settings={DEFAULT_SETTINGS}
+        locale="en"
+        onSavedHistory={onSavedHistory}
+      />,
+    );
+
+    const textArea = (await screen.findByLabelText('Text content')) as HTMLTextAreaElement;
+    expect(textArea.tagName).toBe('TEXTAREA');
+    expect(textArea.value).toBe(vcardPayload);
+    expect(screen.queryByLabelText('URL')).toBeNull();
   });
 });
