@@ -3,11 +3,13 @@ import type { CropRect, DecodedQrResult, RuntimeMessage } from '../../src/core/t
 import { listHistory } from '../../src/core/storage';
 import {
   CONTEXT_MENU_IDS,
+  PENDING_SNIP_KEY,
   classifyTabAccess,
   ensureOffscreenDocument,
   handleContextMenuClick,
   handleRuntimeMessage,
   installContextMenus,
+  setupServiceWorker,
   startRegionSnipForTab,
 } from '../../src/background/service-worker';
 import { handleOffscreenMessage } from '../../src/offscreen/offscreen';
@@ -66,6 +68,7 @@ function installMockChrome() {
       getContexts: vi.fn(async () => [] as Array<{ contextType: string; documentUrl?: string }>),
       sendMessage: vi.fn(async (_msg: RuntimeMessage): Promise<unknown> => ({ ok: true })),
       onInstalled: { addListener: vi.fn() },
+      onStartup: { addListener: vi.fn() },
       onMessage: { addListener: vi.fn() },
     },
     offscreen: {
@@ -187,7 +190,7 @@ describe('service-worker', () => {
         tabId: 42,
       }),
     );
-    expect(stores.session.captureBusy).toBe(false);
+    expect(stores.session.captureBusy).toBeUndefined();
     expect(chromeMock.tabs.create).toHaveBeenCalledWith({
       url: 'chrome-extension://test-ext-id/src/snip/snip.html',
     });
@@ -279,7 +282,10 @@ describe('service-worker', () => {
     const call2 = handleRuntimeMessage({ type: 'SNIP_COMPLETE', cropRect }, sender);
 
     await firstCaptureStarted.promise;
-    expect(stores.session.captureBusy).toBe(true);
+    expect(stores.session.captureBusy).toEqual({
+      busy: true,
+      acquiredAt: expect.any(Number),
+    });
     expect(chromeMock.tabs.captureVisibleTab).toHaveBeenCalledTimes(1);
 
     firstCaptureGate.reject(new Error('Tab closed mid-capture'));
@@ -289,7 +295,7 @@ describe('service-worker', () => {
     expect(maxConcurrentCaptures).toBe(1);
     expect(res1).toEqual(expect.objectContaining({ ok: false }));
     expect(res2).toEqual(expect.objectContaining({ ok: true }));
-    expect(stores.session.captureBusy).toBe(false);
+    expect(stores.session.captureBusy).toBeUndefined();
     expect(chromeMock.tabs.captureVisibleTab).toHaveBeenCalledTimes(2);
     expect(chromeMock.tabs.sendMessage).toHaveBeenCalledWith(
       5,
@@ -451,6 +457,150 @@ describe('service-worker', () => {
     expect(stores.session.studioDraftContent).toBe('https://studio.example.com');
     expect(chromeMock.tabs.create).toHaveBeenCalledWith({
       url: 'chrome-extension://test-ext-id/src/studio/studio.html',
+    });
+  });
+
+  test('startRegionSnipForTab cleans up PENDING_SNIP_KEY if tabs.create fails', async () => {
+    const { chromeMock, stores } = installMockChrome();
+    chromeMock.tabs.captureVisibleTab.mockResolvedValueOnce('data:image/png;base64,PDFSHOT');
+    chromeMock.tabs.create.mockRejectedValueOnce(new Error('Tab creation denied'));
+
+    const pdfTab = {
+      id: 44,
+      windowId: 7,
+      url: 'https://example.com/manual.pdf',
+    } as chrome.tabs.Tab;
+
+    const result = await startRegionSnipForTab(pdfTab);
+
+    expect(result).toEqual({
+      mode: 'blocked',
+      reason: 'Tab creation denied',
+    });
+    expect(stores.session[PENDING_SNIP_KEY]).toBeUndefined();
+    expect(chromeMock.storage.session.remove).toHaveBeenCalledWith(PENDING_SNIP_KEY);
+  });
+
+  test('SNIP_CANCELLED removes PENDING_SNIP_KEY from session storage', async () => {
+    const { chromeMock, stores } = installMockChrome();
+    stores.session[PENDING_SNIP_KEY] = {
+      dataUrl: 'data:image/png;base64,STALE',
+      tabId: 42,
+      pageUrl: 'https://example.com/manual.pdf',
+      createdAt: Date.now(),
+    };
+
+    const response = await handleRuntimeMessage(
+      { type: 'SNIP_CANCELLED' },
+      {} as chrome.runtime.MessageSender,
+    );
+
+    expect(response).toEqual({ ok: true });
+    expect(stores.session[PENDING_SNIP_KEY]).toBeUndefined();
+    expect(chromeMock.storage.session.remove).toHaveBeenCalledWith(PENDING_SNIP_KEY);
+  });
+
+  test('recovers from stale captureBusy lock (>15s) and clears stale lock on runtime.onStartup', async () => {
+    const { chromeMock, stores } = installMockChrome();
+    stores.session.captureBusy = {
+      busy: true,
+      acquiredAt: Date.now() - 20_000,
+    };
+
+    setupServiceWorker();
+    expect(chromeMock.runtime.onStartup.addListener).toHaveBeenCalledTimes(1);
+    const onStartupCb = chromeMock.runtime.onStartup.addListener.mock.calls[0][0] as () => void;
+    onStartupCb();
+    await vi.waitFor(() => {
+      expect(stores.session.captureBusy).toBeUndefined();
+    });
+
+    // Also verify withCaptureLock recovers directly if a stale lock is present mid-session
+    stores.session.captureBusy = {
+      busy: true,
+      acquiredAt: Date.now() - 20_000,
+    };
+    chromeMock.runtime.sendMessage.mockResolvedValueOnce({ ok: true, results: [] });
+
+    const cropRect: CropRect = { x: 0, y: 0, width: 50, height: 50, devicePixelRatio: 1 };
+    const sender = {
+      tab: { id: 9, windowId: 2, url: 'https://example.com' },
+    } as chrome.runtime.MessageSender;
+
+    const response = await handleRuntimeMessage({ type: 'SNIP_COMPLETE', cropRect }, sender);
+    expect(response).toEqual({ ok: true, results: [] });
+    expect(chromeMock.tabs.captureVisibleTab).toHaveBeenCalledTimes(1);
+    expect(stores.session.captureBusy).toBeUndefined();
+
+    // Fresh lock (<15s) is still respected and rejects concurrent capture
+    stores.session.captureBusy = {
+      busy: true,
+      acquiredAt: Date.now() - 1_000,
+    };
+    const blockedResp = await handleRuntimeMessage({ type: 'SNIP_COMPLETE', cropRect }, sender);
+    expect(blockedResp).toEqual({
+      ok: false,
+      error: 'Screen capture already in progress.',
+    });
+    expect(chromeMock.tabs.captureVisibleTab).toHaveBeenCalledTimes(1);
+  });
+
+  test('context menu decode catches toast injection errors on closed tabs without rejecting', async () => {
+    const { chromeMock } = installMockChrome();
+    chromeMock.runtime.sendMessage.mockResolvedValueOnce({
+      ok: true,
+      results: [
+        {
+          text: 'https://example.com/ok',
+          format: 'qr_code',
+          source: 'context-menu',
+          isSafeUrl: true,
+        },
+      ] satisfies DecodedQrResult[],
+    });
+    chromeMock.scripting.executeScript.mockRejectedValueOnce(new Error('No tab with id: 79'));
+
+    await expect(
+      handleContextMenuClick(
+        {
+          menuItemId: CONTEXT_MENU_IDS.decodeImage,
+          srcUrl: 'https://cdn.example.com/qr.png',
+          editable: false,
+          pageUrl: 'https://example.com/article',
+        },
+        { id: 79, windowId: 3, url: 'https://example.com/article' } as chrome.tabs.Tab,
+      ),
+    ).resolves.toBeUndefined();
+
+    const saved = await listHistory();
+    expect(saved).toHaveLength(1);
+  });
+
+  test('setupServiceWorker onMessage catches unexpected errors and always calls sendResponse', async () => {
+    const { chromeMock } = installMockChrome();
+    chromeMock.tabs.create.mockRejectedValueOnce(new Error('Window closed'));
+
+    setupServiceWorker();
+    expect(chromeMock.runtime.onMessage.addListener).toHaveBeenCalledTimes(1);
+    const listener = chromeMock.runtime.onMessage.addListener.mock.calls[0][0] as (
+      msg: RuntimeMessage,
+      sender: chrome.runtime.MessageSender,
+      sendResponse: (resp: unknown) => void,
+    ) => boolean;
+
+    const sendResponse = vi.fn();
+    const keepChannelOpen = listener(
+      { type: 'OPEN_STUDIO', content: 'https://example.com' },
+      {} as chrome.runtime.MessageSender,
+      sendResponse,
+    );
+
+    expect(keepChannelOpen).toBe(true);
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalledWith({
+        ok: false,
+        error: 'Window closed',
+      });
     });
   });
 });
