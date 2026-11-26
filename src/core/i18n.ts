@@ -146,6 +146,16 @@ const EN_MESSAGES = {
   'studio.batchInvalidLines': 'Skipped {count} invalid lines.',
   'studio.batchOverLimit': 'Batch contains {count} QR codes. Continue generating ZIP?',
   'studio.batchEmpty': 'Enter at least one QR item to preview and export.',
+  'studio.batchPlaceholder': 'https://example.com\nLabel,https://example.org',
+  'studio.batchPreviewTitle': 'Preview',
+  'studio.batchGenerating': 'Generating {done}/{total}...',
+  'studio.batchInvalidLineNumbers': 'Lines: {lines}',
+
+  'snip.emptyState': 'No pending screenshot found. Trigger Region Snip from a PDF or webpage first.',
+  'snip.pageSource': 'Captured from: {url}',
+  'snip.decoding': 'Decoding selected region...',
+  'snip.closeTab': 'Close tab',
+  'snip.imageAlt': 'Captured tab screenshot for QR region selection',
 
   'overlay.toastTitle': 'QR Scan Result',
   'overlay.quickQrTitle': 'Quick QR Code',
@@ -300,6 +310,16 @@ const VI_MESSAGES: Record<MessageKey, string> = {
   'studio.batchInvalidLines': 'Đã bỏ qua {count} dòng không hợp lệ.',
   'studio.batchOverLimit': 'Danh sách có {count} mã QR. Tiếp tục tạo và đóng gói ZIP?',
   'studio.batchEmpty': 'Nhập ít nhất một dòng để xem trước và xuất ZIP.',
+  'studio.batchPlaceholder': 'https://example.com\nNhãn,https://example.org',
+  'studio.batchPreviewTitle': 'Xem trước',
+  'studio.batchGenerating': 'Đang tạo {done}/{total}...',
+  'studio.batchInvalidLineNumbers': 'Dòng: {lines}',
+
+  'snip.emptyState': 'Không có ảnh chụp màn hình nào đang chờ. Hãy kích hoạt Quét vùng màn hình từ trang PDF hoặc trang web trước.',
+  'snip.pageSource': 'Chụp từ: {url}',
+  'snip.decoding': 'Đang giải mã vùng đã chọn...',
+  'snip.closeTab': 'Đóng tab',
+  'snip.imageAlt': 'Ảnh chụp màn hình để chọn vùng mã QR',
 
   'overlay.toastTitle': 'Kết quả quét QR',
   'overlay.quickQrTitle': 'Mã QR nhanh',
