@@ -393,10 +393,12 @@ export default function ScanTab({
               accept="image/*,.svg"
               disabled={decodingFile}
               onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
+                const input = e.currentTarget;
+                const file = input.files?.[0];
                 if (file) {
                   void decodeInputBlob(file, 'file');
                 }
+                input.value = '';
               }}
               class="block w-full text-[11px] text-text-secondary file:mr-2 file:py-1 file:px-2 file:rounded-[6px] file:border file:border-border file:bg-surface file:text-[11px] file:font-medium file:text-text-primary hover:file:bg-surface-subtle cursor-pointer"
             />

@@ -173,6 +173,8 @@ export default function BatchPanel({
       setRawInput(content);
     } catch (err) {
       setExportError(err instanceof Error ? err.message : t('action.exportFailed', locale));
+    } finally {
+      input.value = '';
     }
   };
 

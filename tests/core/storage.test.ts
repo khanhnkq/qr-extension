@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { DEFAULT_QR_STYLE, normalizeStyleForQr } from '../../src/core/qr-encoder';
 import {
   MAX_UNPINNED_HISTORY,
   addHistoryEntry,
@@ -163,5 +164,51 @@ describe('storage', () => {
       defaultExportSize: 1024,
       defaultEcc: 'M',
     });
+  });
+
+  test('sanitizes malformed optional style and templateKind on stored history entries', async () => {
+    installMockChromeStorage({
+      qr_studio_history: [
+        {
+          id: 'corrupt-style-str',
+          kind: 'created',
+          content: 'https://corrupt.example',
+          label: 'Corrupt string style',
+          createdAt: 200,
+          pinned: false,
+          templateKind: 'bogus-template',
+          style: 'corrupt',
+        },
+        {
+          id: 'partial-style-obj',
+          kind: 'created',
+          content: 'https://partial.example',
+          label: 'Partial style',
+          createdAt: 300,
+          pinned: true,
+          templateKind: 'url',
+          style: {
+            foreground: 123,
+            background: null,
+            gradientTo: 456,
+            logoSize: Number.NaN,
+            dotStyle: 'invalid-dot',
+          },
+        },
+      ],
+    });
+
+    const entries = await listHistory();
+    expect(entries).toHaveLength(2);
+
+    const corruptEntry = entries[0]!;
+    expect(corruptEntry.templateKind).toBeUndefined();
+    expect(corruptEntry.style).toBeUndefined();
+
+    const partialEntry = entries[1]!;
+    expect(partialEntry.templateKind).toBe('url');
+    expect(partialEntry.style).toEqual(DEFAULT_QR_STYLE);
+    expect(() => normalizeStyleForQr(partialEntry.style!)).not.toThrow();
+    expect(normalizeStyleForQr(partialEntry.style!)).toEqual(DEFAULT_QR_STYLE);
   });
 });

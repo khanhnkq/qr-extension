@@ -387,6 +387,34 @@ describe('service-worker', () => {
     });
   });
 
+  test('context menu decode replaces raw Failed to fetch CORS error with friendly guidance', async () => {
+    const { chromeMock } = installMockChrome();
+
+    chromeMock.runtime.sendMessage.mockImplementation(async (msg: RuntimeMessage) => {
+      if (msg.type === 'OFFSCREEN_DECODE') {
+        return { ok: false, error: 'Failed to fetch' };
+      }
+      return { ok: true };
+    });
+
+    await handleContextMenuClick(
+      {
+        menuItemId: CONTEXT_MENU_IDS.decodeImage,
+        srcUrl: 'https://cors-blocked.example.com/qr.png',
+        editable: false,
+        pageUrl: 'https://example.com/article',
+      },
+      { id: 79, windowId: 3, url: 'https://example.com/article' } as chrome.tabs.Tab,
+    );
+
+    expect(await listHistory()).toHaveLength(0);
+    expect(chromeMock.tabs.sendMessage).toHaveBeenCalledWith(79, {
+      type: 'SHOW_DECODE_TOAST',
+      results: [],
+      error: 'Image blocked by site CORS policy. Use Scan screen region instead.',
+    });
+  });
+
   test('context menu create actions render PNG via offscreen and send SHOW_QR_MODAL', async () => {
     const { chromeMock } = installMockChrome();
 

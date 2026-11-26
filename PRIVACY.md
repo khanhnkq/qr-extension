@@ -16,7 +16,7 @@ All QR code generation, styling, contrast checking, and image decoding happen lo
 
 ## How Data Is Stored
 
-- **Local preferences and optional history:** If enabled, your preferences (theme, language, auto-copy, auto-open, and history saving toggle) and your recent created/scanned QR history are stored strictly on your device using local browser extension storage (`chrome.storage.local`). QR Studio does not use `chrome.storage.sync`, so your settings and history are not synced to remote cloud servers by the extension.
+- **Local preferences and history:** Your preferences (Language: Auto / English / Vietnamese, Default export format: PNG / SVG, Default PNG size: 256 / 512 / 1024 / 2048 px, and Default error correction: L / M / Q / H) and your recent created/scanned QR history are stored strictly on your device using local browser extension storage (`chrome.storage.local`). QR Studio does not use `chrome.storage.sync`, so your settings and history are not synced to remote cloud servers by the extension.
 - **Temporary session handoff:** When you capture a screen region or send text from the popup to the Studio page, temporary handoff data is held in ephemeral session storage (`chrome.storage.session`) only for that action and cleared automatically once consumed.
 
 ## Network Requests and Third-Party Services
@@ -32,8 +32,7 @@ QR Studio does not share, sell, rent, or transfer any user data to third parties
 
 Local preferences and saved QR history remain only on your device until you delete them or uninstall the extension. You can:
 
-- Delete individual history entries or clear your entire history from the History tab at any time.
-- Disable saving history altogether from the Settings drawer.
+- Delete individual history entries or clear unpinned history from the History tab at any time.
 - Remove all stored extension data by uninstalling QR Studio from Chrome.
 
 ## Changes to This Policy

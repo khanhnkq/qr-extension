@@ -1,32 +1,8 @@
 import QRCodeStyling, { type Gradient, type Options } from 'qr-code-styling';
+import { DEFAULT_QR_STYLE, normalizeStyleForQr } from './qr-style';
 import type { QrStyleConfig } from './types';
 
-export const DEFAULT_QR_STYLE: QrStyleConfig = {
-  foreground: '#18181B',
-  gradientTo: '#0F766E',
-  useGradient: false,
-  background: '#FFFFFF',
-  transparentBg: false,
-  dotStyle: 'square',
-  cornerSquareStyle: 'square',
-  cornerDotStyle: 'square',
-  errorCorrectionLevel: 'M',
-  logoDataUrl: '',
-  logoSize: 0.22,
-  margin: 8,
-};
-
-/**
- * Returns a copy of `style` with `errorCorrectionLevel` forced to `'H'`
- * whenever a center logo is configured so the QR remains scannable.
- */
-export function normalizeStyleForQr(style: QrStyleConfig): QrStyleConfig {
-  const hasLogo = style.logoDataUrl.trim().length > 0;
-  return {
-    ...style,
-    errorCorrectionLevel: hasLogo ? 'H' : style.errorCorrectionLevel,
-  };
-}
+export { DEFAULT_QR_STYLE, normalizeStyleForQr };
 
 function buildForegroundPaint(style: QrStyleConfig): { color?: string; gradient?: Gradient } {
   if (style.useGradient) {

@@ -162,6 +162,7 @@ export default function StyleCustomizer({
       }
     };
     reader.readAsDataURL(file);
+    input.value = '';
   };
 
   return (

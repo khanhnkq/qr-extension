@@ -1,4 +1,5 @@
-import type { ExtensionSettings, HistoryEntry } from './types';
+import { sanitizeQrStyle } from './qr-style';
+import type { ExtensionSettings, HistoryEntry, QrTemplateKind } from './types';
 
 export const MAX_UNPINNED_HISTORY = 100;
 
@@ -32,8 +33,18 @@ function generateEntryId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const VALID_TEMPLATE_KINDS = new Set<QrTemplateKind>([
+  'url',
+  'text',
+  'wifi',
+  'vcard',
+  'email',
+  'sms',
+  'vietqr',
+]);
+
 function isValidHistoryEntry(value: unknown): value is HistoryEntry {
-  if (!value || typeof value !== 'object') {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return false;
   }
   const candidate = value as Partial<HistoryEntry>;
@@ -49,11 +60,46 @@ function isValidHistoryEntry(value: unknown): value is HistoryEntry {
   );
 }
 
+function sanitizeHistoryEntry(value: unknown): HistoryEntry | null {
+  if (!isValidHistoryEntry(value)) {
+    return null;
+  }
+
+  const sanitized: HistoryEntry = {
+    id: value.id,
+    kind: value.kind,
+    content: value.content,
+    label: value.label,
+    createdAt: value.createdAt,
+    pinned: value.pinned,
+  };
+
+  if (
+    typeof value.templateKind === 'string' &&
+    VALID_TEMPLATE_KINDS.has(value.templateKind as QrTemplateKind)
+  ) {
+    sanitized.templateKind = value.templateKind;
+  }
+
+  if (value.style && typeof value.style === 'object' && !Array.isArray(value.style)) {
+    sanitized.style = sanitizeQrStyle(value.style);
+  }
+
+  return sanitized;
+}
+
 function sanitizeHistoryArray(raw: unknown): HistoryEntry[] {
   if (!Array.isArray(raw)) {
     return [];
   }
-  return raw.filter(isValidHistoryEntry);
+  const sanitized: HistoryEntry[] = [];
+  for (const item of raw) {
+    const entry = sanitizeHistoryEntry(item);
+    if (entry) {
+      sanitized.push(entry);
+    }
+  }
+  return sanitized;
 }
 
 function enforceHistoryLimit(entries: HistoryEntry[]): HistoryEntry[] {

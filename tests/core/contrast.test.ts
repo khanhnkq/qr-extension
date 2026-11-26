@@ -103,4 +103,36 @@ describe('evaluateQrReadability', () => {
     });
     expect(darkFg.warnings).toEqual([]);
   });
+
+  test('checks gradientTo against background for low-contrast and transparent-dark-risk when useGradient is true', () => {
+    const gradLowContrast = evaluateQrReadability({
+      ...defaultStyle,
+      foreground: '#18181B',
+      gradientTo: '#E4E4E7',
+      useGradient: true,
+      background: '#FFFFFF',
+      transparentBg: false,
+    });
+    expect(gradLowContrast.contrastRatio).toBeLessThan(3);
+    expect(gradLowContrast.warnings).toContain('low-contrast');
+
+    const gradTransparentRisk = evaluateQrReadability({
+      ...defaultStyle,
+      foreground: '#18181B',
+      gradientTo: '#F4F4F5',
+      useGradient: true,
+      transparentBg: true,
+    });
+    expect(gradTransparentRisk.warnings).toContain('transparent-dark-risk');
+
+    const gradDisabled = evaluateQrReadability({
+      ...defaultStyle,
+      foreground: '#18181B',
+      gradientTo: '#F4F4F5',
+      useGradient: false,
+      background: '#FFFFFF',
+      transparentBg: true,
+    });
+    expect(gradDisabled.warnings).toEqual([]);
+  });
 });

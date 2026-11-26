@@ -239,6 +239,13 @@ export async function startRegionSnipForTab(tab: chrome.tabs.Tab): Promise<SnipS
   }
 }
 
+const CORS_FETCH_ERROR_REGEX = /^(?:failed to fetch(?:\s*\(.*\))?$|load failed$|networkerror(?:\s|$))/i;
+const CORS_FALLBACK_MESSAGE = 'Image blocked by site CORS policy. Use Scan screen region instead.';
+
+function isCorsOrNetworkFetchError(errorMessage: string | undefined): boolean {
+  return typeof errorMessage === 'string' && CORS_FETCH_ERROR_REGEX.test(errorMessage.trim());
+}
+
 /**
  * Sends a decode request to the offscreen document, saves scanned history, and
  * shows the toast widget on the target tab without rejecting if the tab closed.
@@ -268,6 +275,10 @@ export async function decodeViaOffscreenAndNotify(
     await saveScannedResults(results);
   } else if (!errorMessage) {
     errorMessage = emptyFallbackError;
+  }
+
+  if (results.length === 0 && message.imageUrl && isCorsOrNetworkFetchError(errorMessage)) {
+    errorMessage = CORS_FALLBACK_MESSAGE;
   }
 
   if (typeof tabId === 'number') {

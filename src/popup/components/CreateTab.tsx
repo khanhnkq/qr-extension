@@ -6,6 +6,7 @@ import TemplateForm, { createDefaultForm } from '../../components/TemplateForm';
 import type { SupportedLocale } from '../../core/i18n';
 import { t } from '../../core/i18n';
 import { DEFAULT_QR_STYLE, normalizeStyleForQr } from '../../core/qr-encoder';
+import { sanitizeQrStyle } from '../../core/qr-style';
 import { addHistoryEntry } from '../../core/storage';
 import { buildTemplatePayload } from '../../core/templates';
 import { isSafeOpenableUrl } from '../../core/url-safety';
@@ -82,8 +83,8 @@ export default function CreateTab({
     } else {
       setForm({ kind: 'text', text: restoreEntry.content });
     }
-    if (restoreEntry.style) {
-      setStyle(normalizeStyleForQr(restoreEntry.style));
+    if (restoreEntry.style && typeof restoreEntry.style === 'object') {
+      setStyle(normalizeStyleForQr(sanitizeQrStyle(restoreEntry.style)));
     }
   }, [restoreEntry]);
 

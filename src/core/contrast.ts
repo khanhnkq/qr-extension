@@ -79,10 +79,14 @@ export function computeContrastRatio(fgHex: string, bgHex: string): number {
  * Evaluates a `QrStyleConfig` for common scanning readability hazards.
  */
 export function evaluateQrReadability(style: QrStyleConfig): ReadabilityEvaluation {
-  const contrastRatio = computeContrastRatio(style.foreground, style.background);
+  const fgRatio = computeContrastRatio(style.foreground, style.background);
+  const rawContrastRatio = style.useGradient
+    ? Math.min(fgRatio, computeContrastRatio(style.gradientTo, style.background))
+    : fgRatio;
+  const contrastRatio = Math.round(rawContrastRatio * 100) / 100;
   const warnings: ReadabilityWarning[] = [];
 
-  if (!style.transparentBg && contrastRatio < MIN_CONTRAST_RATIO) {
+  if (!style.transparentBg && rawContrastRatio < MIN_CONTRAST_RATIO) {
     warnings.push('low-contrast');
   }
 
@@ -91,8 +95,14 @@ export function evaluateQrReadability(style: QrStyleConfig): ReadabilityEvaluati
   }
 
   if (style.transparentBg) {
-    const fg = parseHexColor(style.foreground);
-    if (fg && computeRelativeLuminance(fg) > LIGHT_LUMINANCE_THRESHOLD) {
+    const endpoints = style.useGradient
+      ? [style.foreground, style.gradientTo]
+      : [style.foreground];
+    const hasLightEndpoint = endpoints.some((hex) => {
+      const rgb = parseHexColor(hex);
+      return rgb !== null && computeRelativeLuminance(rgb) > LIGHT_LUMINANCE_THRESHOLD;
+    });
+    if (hasLightEndpoint) {
       warnings.push('transparent-dark-risk');
     }
   }
