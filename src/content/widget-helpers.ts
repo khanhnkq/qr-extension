@@ -1,6 +1,10 @@
 import { resolveLocale } from '../core/i18n';
 import type { SupportedLocale } from '../core/i18n';
+import { DEFAULT_QR_STYLE, createQrInstance, renderQrBlob } from '../core/qr-encoder';
 import { getSettings } from '../core/storage';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const EXPORT_PNG_SIZE_PX = 512;
 
 export const WIDGET_STYLES = `
   :host {
@@ -15,6 +19,7 @@ export const WIDGET_STYLES = `
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: #18181B;
     box-sizing: border-box;
+    pointer-events: auto;
   }
   .card {
     background: #FFFFFF;
@@ -22,6 +27,7 @@ export const WIDGET_STYLES = `
     border-radius: 8px;
     box-shadow: 0 12px 28px -8px rgba(24, 24, 27, 0.14), 0 4px 10px -4px rgba(24, 24, 27, 0.06);
     overflow: hidden;
+    pointer-events: auto;
   }
   .header {
     display: flex;
@@ -143,11 +149,11 @@ export const WIDGET_STYLES = `
     border-radius: 6px;
     padding: 12px;
   }
-  .preview-img {
+  .preview-frame svg,
+  .preview-frame canvas {
     display: block;
     width: 184px;
     height: 184px;
-    object-fit: contain;
     background: #FFFFFF;
     border-radius: 4px;
   }
@@ -198,11 +204,61 @@ export const WIDGET_STYLES = `
   }
 `;
 
-export const QR_ICON_SVG =
-  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v3h-3"/><path d="M14 20h3"/><path d="M20 20h1"/></svg>';
+function createBaseIconSvg(doc: Document, sizePx: number): SVGSVGElement {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', String(sizePx));
+  svg.setAttribute('height', String(sizePx));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  return svg;
+}
 
-export const CLOSE_ICON_SVG =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>';
+/**
+ * Builds the 16x16 QR header icon via `createElementNS` (Trusted-Types safe).
+ */
+export function createQrIconSvg(doc: Document): SVGSVGElement {
+  const svg = createBaseIconSvg(doc, 16);
+  const rects: Array<[number, number]> = [
+    [3, 3],
+    [14, 3],
+    [3, 14],
+  ];
+  for (const [x, y] of rects) {
+    const rect = doc.createElementNS(SVG_NS, 'rect');
+    rect.setAttribute('x', String(x));
+    rect.setAttribute('y', String(y));
+    rect.setAttribute('width', '7');
+    rect.setAttribute('height', '7');
+    rect.setAttribute('rx', '1');
+    svg.appendChild(rect);
+  }
+
+  const paths = ['M14 14h3v3h-3z', 'M20 14v3h-3', 'M14 20h3', 'M20 20h1'];
+  for (const d of paths) {
+    const path = doc.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
+
+/**
+ * Builds the 14x14 close button icon via `createElementNS` (Trusted-Types safe).
+ */
+export function createCloseIconSvg(doc: Document): SVGSVGElement {
+  const svg = createBaseIconSvg(doc, 14);
+  for (const d of ['M18 6L6 18', 'M6 6l12 12']) {
+    const path = doc.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+  }
+  return svg;
+}
 
 /**
  * Resolves the UI locale from stored extension settings with browser fallback.
@@ -252,7 +308,10 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-function dataUrlToBlob(dataUrl: string): Blob | null {
+/**
+ * Decodes a base64 `data:` URL directly into a `Blob` without invoking `fetch`.
+ */
+export function dataUrlToBlob(dataUrl: string): Blob | null {
   const commaIdx = dataUrl.indexOf(',');
   if (!dataUrl.startsWith('data:') || commaIdx === -1) {
     return null;
@@ -271,10 +330,78 @@ function dataUrlToBlob(dataUrl: string): Blob | null {
   return new Blob([bytes], { type: mimeType });
 }
 
+async function renderDirectCanvasQrBlob(
+  doc: Document,
+  content: string,
+  sizePx: number,
+): Promise<Blob | null> {
+  const qr = createQrInstance(content, DEFAULT_QR_STYLE, sizePx, 'svg');
+  const matrix = qr._qr;
+  if (!matrix) {
+    return null;
+  }
+  const canvas = doc.createElement('canvas');
+  canvas.width = sizePx;
+  canvas.height = sizePx;
+  const ctx = canvas.getContext('2d');
+  if (!ctx || typeof canvas.toBlob !== 'function') {
+    return null;
+  }
+
+  const count = matrix.getModuleCount();
+  if (count <= 0) {
+    return null;
+  }
+
+  const quietZonePx = Math.max(DEFAULT_QR_STYLE.margin, 20);
+  const cellSize = Math.max(1, Math.floor((sizePx - quietZonePx * 2) / count));
+  const offset = Math.floor((sizePx - cellSize * count) / 2);
+
+  ctx.fillStyle = DEFAULT_QR_STYLE.background;
+  ctx.fillRect(0, 0, sizePx, sizePx);
+  ctx.fillStyle = DEFAULT_QR_STYLE.foreground;
+  for (let row = 0; row < count; row += 1) {
+    for (let col = 0; col < count; col += 1) {
+      if (matrix.isDark(row, col)) {
+        ctx.fillRect(offset + col * cellSize, offset + row * cellSize, cellSize, cellSize);
+      }
+    }
+  }
+
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), 'image/png');
+  });
+}
+
 /**
- * Copies a base64 PNG `data:` URL to the clipboard without invoking `fetch`.
+ * Resolves a PNG `Blob` for QR modal actions, decoding `pngDataUrl` when
+ * supplied or rendering directly onto a 2D `<canvas>` / `renderQrBlob` fallback
+ * without touching `img-src` `data:` URLs.
  */
-export async function copyPngDataUrlToClipboard(dataUrl: string): Promise<boolean> {
+export async function resolveModalPngBlob(
+  doc: Document,
+  content: string,
+  pngDataUrl?: string,
+): Promise<Blob> {
+  if (pngDataUrl) {
+    const decoded = dataUrlToBlob(pngDataUrl);
+    if (decoded) {
+      return decoded;
+    }
+  }
+
+  const directBlob = await renderDirectCanvasQrBlob(doc, content, EXPORT_PNG_SIZE_PX);
+  if (directBlob) {
+    return directBlob;
+  }
+
+  return renderQrBlob(content, DEFAULT_QR_STYLE, 'png', EXPORT_PNG_SIZE_PX);
+}
+
+/**
+ * Writes an image `Blob` to the system clipboard via `ClipboardItem`.
+ */
+export async function copyBlobToClipboard(blob: Blob): Promise<boolean> {
   if (
     typeof navigator === 'undefined' ||
     !navigator.clipboard?.write ||
@@ -282,14 +409,28 @@ export async function copyPngDataUrlToClipboard(dataUrl: string): Promise<boolea
   ) {
     return false;
   }
-  const blob = dataUrlToBlob(dataUrl);
-  if (!blob) {
-    return false;
-  }
+  const mimeType = blob.type || 'image/png';
   try {
-    await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+    await navigator.clipboard.write([new ClipboardItem({ [mimeType]: blob })]);
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Triggers a local file download for a PNG `Blob` via a temporary `blob:` URL.
+ */
+export function downloadBlobAsFile(doc: Document, blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = doc.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  const mount = doc.body ?? doc.documentElement;
+  mount?.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 1000);
 }

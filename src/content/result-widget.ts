@@ -1,19 +1,25 @@
 import { t } from '../core/i18n';
 import type { SupportedLocale } from '../core/i18n';
+import { DEFAULT_QR_STYLE, createQrInstance, renderQrBlob } from '../core/qr-encoder';
 import type { DecodedQrResult, RuntimeMessage } from '../core/types';
 import { isSafeOpenableUrl, normalizeHttpUrl } from '../core/url-safety';
 import {
-  CLOSE_ICON_SVG,
-  QR_ICON_SVG,
   WIDGET_STYLES,
-  copyPngDataUrlToClipboard,
+  copyBlobToClipboard,
   copyTextToClipboard,
+  createCloseIconSvg,
+  createQrIconSvg,
+  downloadBlobAsFile,
+  resolveModalPngBlob,
   resolveWidgetLocale,
 } from './widget-helpers';
 
 export const WIDGET_HOST_ID = 'qr-studio-widget-root';
 const WIDGET_FLAG = '__qrStudioResultWidgetRegistered';
+const MODAL_PREVIEW_SIZE_PX = 184;
 const COPIED_RESET_MS = 1800;
+const DEFENSIVE_HOST_CSS =
+  'all: initial !important; position: fixed !important; z-index: 2147483647 !important; bottom: 0 !important; right: 0 !important; width: 0 !important; height: 0 !important; overflow: visible !important; pointer-events: none !important;';
 
 type WidgetMessage = Extract<
   RuntimeMessage,
@@ -63,6 +69,7 @@ function ensureWidgetMount(doc: Document): ShadowRoot | null {
 
   const host = doc.createElement('div');
   host.id = WIDGET_HOST_ID;
+  host.style.cssText = DEFENSIVE_HOST_CSS;
   const shadow = host.attachShadow({ mode: 'closed' });
   mountTarget.appendChild(host);
 
@@ -111,7 +118,7 @@ function buildHeader(
 
   const iconWrap = doc.createElement('span');
   iconWrap.className = 'title-icon';
-  iconWrap.innerHTML = QR_ICON_SVG;
+  iconWrap.appendChild(createQrIconSvg(doc));
 
   const textWrap = doc.createElement('div');
   textWrap.style.minWidth = '0';
@@ -135,7 +142,7 @@ function buildHeader(
   closeBtn.className = 'icon-btn';
   closeBtn.setAttribute('aria-label', closeLabel);
   closeBtn.setAttribute('data-action', 'close-icon');
-  closeBtn.innerHTML = CLOSE_ICON_SVG;
+  closeBtn.appendChild(createCloseIconSvg(doc));
   closeBtn.addEventListener('click', () => closeResultWidget());
 
   header.append(titleGroup, closeBtn);
@@ -260,6 +267,18 @@ function renderDecodeToast(
   mountCardIntoShadow(doc, shadow, card);
 }
 
+async function resolveExportPngBlob(
+  doc: Document,
+  content: string,
+  pngDataUrl?: string,
+): Promise<Blob> {
+  try {
+    return await resolveModalPngBlob(doc, content, pngDataUrl);
+  } catch {
+    return renderQrBlob(content, DEFAULT_QR_STYLE, 'png', 512);
+  }
+}
+
 function renderQrModal(
   doc: Document,
   shadow: ShadowRoot,
@@ -274,14 +293,17 @@ function renderQrModal(
   const body = doc.createElement('div');
   body.className = 'body';
 
-  if (message.pngDataUrl) {
+  const hasContent = message.content.trim().length > 0;
+  if (hasContent) {
     const frame = doc.createElement('div');
     frame.className = 'preview-frame';
-    const img = doc.createElement('img');
-    img.className = 'preview-img';
-    img.src = message.pngDataUrl;
-    img.alt = t('overlay.quickQrTitle', locale);
-    frame.appendChild(img);
+    const qrPreview = createQrInstance(
+      message.content,
+      DEFAULT_QR_STYLE,
+      MODAL_PREVIEW_SIZE_PX,
+      'svg',
+    );
+    qrPreview.append(frame);
     body.appendChild(frame);
   }
 
@@ -299,16 +321,20 @@ function renderQrModal(
   copyPngBtn.className = 'btn';
   copyPngBtn.setAttribute('data-action', 'copy-png');
   copyPngBtn.textContent = copyPngLabel;
-  copyPngBtn.disabled = !message.pngDataUrl;
+  copyPngBtn.disabled = !hasContent;
   copyPngBtn.addEventListener('click', () => {
-    if (!message.pngDataUrl) {
+    if (!hasContent) {
       return;
     }
-    const pngUrl = message.pngDataUrl;
     void (async () => {
-      const ok = await copyPngDataUrlToClipboard(pngUrl);
-      if (ok) {
-        setTemporaryButtonLabel(copyPngBtn, t('action.copied', locale), copyPngLabel);
+      try {
+        const blob = await resolveExportPngBlob(doc, message.content, message.pngDataUrl);
+        const ok = await copyBlobToClipboard(blob);
+        if (ok) {
+          setTemporaryButtonLabel(copyPngBtn, t('action.copied', locale), copyPngLabel);
+        }
+      } catch {
+        // Ignore clipboard rejection on restricted pages.
       }
     })();
   });
@@ -319,17 +345,19 @@ function renderQrModal(
   downloadBtn.className = 'btn';
   downloadBtn.setAttribute('data-action', 'download-png');
   downloadBtn.textContent = t('action.downloadPng', locale);
-  downloadBtn.disabled = !message.pngDataUrl;
+  downloadBtn.disabled = !hasContent;
   downloadBtn.addEventListener('click', () => {
-    if (!message.pngDataUrl) {
+    if (!hasContent) {
       return;
     }
-    const anchor = doc.createElement('a');
-    anchor.href = message.pngDataUrl;
-    anchor.download = 'qr-studio.png';
-    doc.body?.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
+    void (async () => {
+      try {
+        const blob = await resolveExportPngBlob(doc, message.content, message.pngDataUrl);
+        downloadBlobAsFile(doc, blob, 'qr-studio.png');
+      } catch {
+        // Ignore blob generation errors if content is invalid.
+      }
+    })();
   });
   actions.appendChild(downloadBtn);
 

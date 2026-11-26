@@ -1,11 +1,12 @@
 import { decodeImageData } from '../core/qr-decoder';
-import type { DecodedQrResult, RuntimeMessage } from '../core/types';
+import type { DecodedQrResult, DomQrCandidate, RuntimeMessage } from '../core/types';
 
 export const DOM_SCANNER_BATCH_SIZE = 12;
 const DEFAULT_MAX_CANDIDATES = 80;
 const MIN_ELEMENT_SIZE_PX = 24;
 const MAX_SQUARE_ASPECT_DIFF = 0.35;
 const MAX_RASTER_DIMENSION_PX = 1600;
+const MIN_SVG_RASTER_PX = 256;
 const DEFAULT_SVG_SIZE_PX = 512;
 const SCANNER_FLAG = '__qrStudioDomScannerRegistered';
 
@@ -20,11 +21,23 @@ export interface DomScanCandidate {
 export interface DomScanOutcome {
   results: DecodedQrResult[];
   taintedCount: number;
+  taintedCandidates: DomQrCandidate[];
 }
 
 export type DomScannerResponse =
-  | { ok: true; results: DecodedQrResult[]; taintedCount: number }
-  | { ok: false; results: DecodedQrResult[]; taintedCount: number; error: string };
+  | {
+      ok: true;
+      results: DecodedQrResult[];
+      taintedCount: number;
+      taintedCandidates: DomQrCandidate[];
+    }
+  | {
+      ok: false;
+      results: DecodedQrResult[];
+      taintedCount: number;
+      taintedCandidates: DomQrCandidate[];
+      error: string;
+    };
 
 function isElementVisible(doc: Document, el: Element, rect: DOMRect): boolean {
   if (rect.width < MIN_ELEMENT_SIZE_PX || rect.height < MIN_ELEMENT_SIZE_PX) {
@@ -204,40 +217,110 @@ function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
   });
 }
 
-function serializeSvgMarkup(svg: Element, width: number, height: number): string {
+function parseNumericSvgLength(attr: string | null): number | null {
+  if (!attr) {
+    return null;
+  }
+  const match = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/i.exec(attr);
+  if (!match) {
+    return null;
+  }
+  const value = Number.parseFloat(match[1]);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function computeCrispSvgSize(
+  rawWidth: number,
+  rawHeight: number,
+): { width: number; height: number } {
+  const safeW = rawWidth > 0 ? rawWidth : DEFAULT_SVG_SIZE_PX;
+  const safeH = rawHeight > 0 ? rawHeight : DEFAULT_SVG_SIZE_PX;
+  const minSide = Math.min(safeW, safeH);
+  if (minSide < MIN_SVG_RASTER_PX) {
+    const upscale = MIN_SVG_RASTER_PX / minSide;
+    return clampRasterSize(
+      Math.max(MIN_SVG_RASTER_PX, Math.round(safeW * upscale)),
+      Math.max(MIN_SVG_RASTER_PX, Math.round(safeH * upscale)),
+    );
+  }
+  return clampRasterSize(safeW, safeH);
+}
+
+/**
+ * Serializes an `<svg>` node into standalone markup with a preserved or
+ * synthesized `viewBox` and explicit crisp pixel `width`/`height` (`>= 256`).
+ */
+export function serializeSvgMarkup(svg: Element, width: number, height: number): string {
   const clone = svg.cloneNode(true) as Element;
-  if (!clone.getAttribute('xmlns')) {
-    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  }
-  if (!clone.getAttribute('width')) {
-    clone.setAttribute('width', String(width));
-  }
-  if (!clone.getAttribute('height')) {
-    clone.setAttribute('height', String(height));
+
+  const existingViewBox = clone.getAttribute('viewBox');
+  const origW = parseNumericSvgLength(clone.getAttribute('width'));
+  const origH = parseNumericSvgLength(clone.getAttribute('height'));
+  if (!existingViewBox || existingViewBox.trim().length === 0) {
+    const vbW = origW ?? (width > 0 ? Math.round(width) : DEFAULT_SVG_SIZE_PX);
+    const vbH = origH ?? (height > 0 ? Math.round(height) : DEFAULT_SVG_SIZE_PX);
+    clone.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
   }
 
+  const { width: targetW, height: targetH } = computeCrispSvgSize(width, height);
+  clone.setAttribute('width', String(targetW));
+  clone.setAttribute('height', String(targetH));
+
   if (typeof XMLSerializer !== 'undefined') {
+    if (clone.namespaceURI !== 'http://www.w3.org/2000/svg' && !clone.getAttribute('xmlns')) {
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    }
     return new XMLSerializer().serializeToString(clone);
+  }
+  if (!clone.getAttribute('xmlns')) {
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   }
   return clone.outerHTML;
 }
 
 async function extractSvgImageData(doc: Document, svg: Element): Promise<ImageData | null> {
   const rect = svg.getBoundingClientRect();
-  const width = Math.max(1, Math.round(rect.width) || DEFAULT_SVG_SIZE_PX);
-  const height = Math.max(1, Math.round(rect.height) || DEFAULT_SVG_SIZE_PX);
-  const markup = serializeSvgMarkup(svg, width, height);
+  const baseW =
+    rect.width > 0
+      ? rect.width
+      : (parseNumericSvgLength(svg.getAttribute('width')) ?? DEFAULT_SVG_SIZE_PX);
+  const baseH =
+    rect.height > 0
+      ? rect.height
+      : (parseNumericSvgLength(svg.getAttribute('height')) ?? DEFAULT_SVG_SIZE_PX);
+  const { width: targetW, height: targetH } = computeCrispSvgSize(baseW, baseH);
+  const markup = serializeSvgMarkup(svg, targetW, targetH);
 
   const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
   const objectUrl = URL.createObjectURL(blob);
   try {
     const img = await loadImageFromUrl(objectUrl);
-    const targetWidth = img.naturalWidth > 0 ? img.naturalWidth : width;
-    const targetHeight = img.naturalHeight > 0 ? img.naturalHeight : height;
-    return drawSourceToImageData(doc, img, targetWidth, targetHeight);
+    const drawWidth = img.naturalWidth > targetW ? img.naturalWidth : targetW;
+    const drawHeight = img.naturalHeight > targetH ? img.naturalHeight : targetH;
+    return drawSourceToImageData(doc, img, drawWidth, drawHeight);
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+function buildTaintedCandidate(candidate: DomScanCandidate): DomQrCandidate {
+  const r = candidate.element.getBoundingClientRect();
+  const x = typeof r.x === 'number' ? r.x : r.left;
+  const y = typeof r.y === 'number' ? r.y : r.top;
+  let src: string | undefined;
+  if (candidate.kind === 'img') {
+    const img = candidate.element as HTMLImageElement;
+    const resolved = img.currentSrc || img.src || img.getAttribute('src') || '';
+    if (resolved.trim().length > 0) {
+      src = resolved;
+    }
+  }
+  return {
+    kind: candidate.kind,
+    ...(src ? { src } : {}),
+    rect: { x, y, width: r.width, height: r.height },
+    tainted: true,
+  };
 }
 
 async function extractCandidateImageData(
@@ -262,6 +345,7 @@ export async function scanPageForQrs(doc: Document = document): Promise<DomScanO
   const candidates = collectCandidateElements(doc, DEFAULT_MAX_CANDIDATES);
   const results: DecodedQrResult[] = [];
   const seenTexts = new Set<string>();
+  const taintedCandidates: DomQrCandidate[] = [];
   let taintedCount = 0;
 
   for (let start = 0; start < candidates.length; start += DOM_SCANNER_BATCH_SIZE) {
@@ -277,6 +361,7 @@ export async function scanPageForQrs(doc: Document = document): Promise<DomScanO
       } catch (error) {
         if (isTaintSecurityError(error)) {
           taintedCount += 1;
+          taintedCandidates.push(buildTaintedCandidate(candidate));
         }
         continue;
       }
@@ -300,7 +385,7 @@ export async function scanPageForQrs(doc: Document = document): Promise<DomScanO
     }
   }
 
-  return { results, taintedCount };
+  return { results, taintedCount, taintedCandidates };
 }
 
 /**
@@ -329,13 +414,14 @@ export function registerDomScanner(): void {
 
       void (async () => {
         try {
-          const { results, taintedCount } = await scanPageForQrs(document);
-          sendResponse({ ok: true, results, taintedCount });
+          const { results, taintedCount, taintedCandidates } = await scanPageForQrs(document);
+          sendResponse({ ok: true, results, taintedCount, taintedCandidates });
         } catch (error) {
           sendResponse({
             ok: false,
             results: [],
             taintedCount: 0,
+            taintedCandidates: [],
             error: error instanceof Error ? error.message : 'Unable to scan page.',
           });
         }

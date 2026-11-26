@@ -5,6 +5,7 @@ import {
   collectCandidateElements,
   registerDomScanner,
   scanPageForQrs,
+  serializeSvgMarkup,
 } from '../../src/content/dom-scanner';
 
 interface RectSpec {
@@ -161,7 +162,7 @@ describe('dom-scanner', () => {
     Object.defineProperty(taintedImg, 'complete', { value: true });
     Object.defineProperty(taintedImg, 'naturalWidth', { value: 128 });
     Object.defineProperty(taintedImg, 'naturalHeight', { value: 128 });
-    mockElementRect(taintedImg, { width: 128, height: 128 });
+    mockElementRect(taintedImg, { left: 40, top: 60, width: 128, height: 128 });
     document.body.appendChild(taintedImg);
 
     // 3. Same-origin img candidate with valid QR
@@ -297,6 +298,14 @@ describe('dom-scanner', () => {
       expect(rafSpy).toHaveBeenCalledTimes(2);
       expect(decodeSpy).toHaveBeenCalled();
       expect(outcome.taintedCount).toBe(1);
+      expect(outcome.taintedCandidates).toEqual([
+        {
+          kind: 'img',
+          src: 'https://third-party.example/qr.png',
+          rect: { x: 40, y: 60, width: 128, height: 128 },
+          tainted: true,
+        },
+      ]);
       expect(outcome.results).toEqual([
         {
           text: 'https://qr.example/from-canvas',
@@ -356,11 +365,109 @@ describe('dom-scanner', () => {
           ok: true,
           results: [],
           taintedCount: 0,
+          taintedCandidates: [],
         });
       });
     } finally {
       delete (globalThis as Record<string, unknown>)[flag];
       delete (globalThis as { chrome?: unknown }).chrome;
+    }
+  });
+
+  test('serializeSvgMarkup overwrites width="100%" and width="33" to >=256px while preserving or synthesizing viewBox, and scanPageForQrs rasterizes tiny SVG at >=256px', async () => {
+    const responsiveSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    responsiveSvg.setAttribute('width', '100%');
+    responsiveSvg.setAttribute('height', '100%');
+    responsiveSvg.setAttribute('viewBox', '0 0 33 33');
+
+    const serializedResponsive = serializeSvgMarkup(responsiveSvg, 120, 120);
+    const parsedResponsive = new DOMParser()
+      .parseFromString(serializedResponsive, 'image/svg+xml')
+      .documentElement;
+    expect(parsedResponsive.getAttribute('viewBox')).toBe('0 0 33 33');
+    expect(Number(parsedResponsive.getAttribute('width'))).toBeGreaterThanOrEqual(256);
+    expect(Number(parsedResponsive.getAttribute('height'))).toBeGreaterThanOrEqual(256);
+
+    const tinySvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    tinySvg.setAttribute('width', '33');
+    tinySvg.setAttribute('height', '33');
+
+    const serializedTiny = serializeSvgMarkup(tinySvg, 33, 33);
+    const parsedTiny = new DOMParser()
+      .parseFromString(serializedTiny, 'image/svg+xml')
+      .documentElement;
+    expect(parsedTiny.getAttribute('viewBox')).toBe('0 0 33 33');
+    expect(Number(parsedTiny.getAttribute('width'))).toBeGreaterThanOrEqual(256);
+    expect(Number(parsedTiny.getAttribute('height'))).toBeGreaterThanOrEqual(256);
+
+    const wideSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    wideSvg.setAttribute('width', '66');
+    wideSvg.setAttribute('height', '33');
+
+    const serializedWide = serializeSvgMarkup(wideSvg, 66, 33);
+    const parsedWide = new DOMParser()
+      .parseFromString(serializedWide, 'image/svg+xml')
+      .documentElement;
+    expect(parsedWide.getAttribute('viewBox')).toBe('0 0 66 33');
+    const wideW = Number(parsedWide.getAttribute('width'));
+    const wideH = Number(parsedWide.getAttribute('height'));
+    expect(wideH).toBeGreaterThanOrEqual(256);
+    expect(wideW).toBe(wideH * 2);
+
+    // Also verify scanPageForQrs draws onto canvas at >=256px even when Image.naturalWidth is 33
+    mockElementRect(tinySvg, { width: 100, height: 100 });
+    document.body.appendChild(tinySvg);
+
+    const drawnSizes: Array<{ w: number; h: number }> = [];
+    const originalCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = originalCreateElement(tagName);
+      if (tagName.toLowerCase() === 'canvas') {
+        const tempCtx = {
+          drawImage: vi.fn((_src: unknown, _x: number, _y: number, w: number, h: number) => {
+            drawnSizes.push({ w, h });
+          }),
+          getImageData: vi.fn((_x: number, _y: number, w: number, h: number) =>
+            makeFakeImageData(0, w, h),
+          ),
+        } as unknown as CanvasRenderingContext2D;
+        vi.spyOn(el as HTMLCanvasElement, 'getContext').mockReturnValue(tempCtx);
+      }
+      return el;
+    });
+
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:tiny-svg');
+    URL.revokeObjectURL = vi.fn();
+
+    const OriginalImage = globalThis.Image;
+    class TinyMockImage {
+      public onload: (() => void) | null = null;
+      public onerror: (() => void) | null = null;
+      public naturalWidth = 33;
+      public naturalHeight = 33;
+      private _src = '';
+      get src(): string {
+        return this._src;
+      }
+      set src(v: string) {
+        this._src = v;
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    globalThis.Image = TinyMockImage as unknown as typeof Image;
+    vi.spyOn(qrDecoder, 'decodeImageData').mockResolvedValue([]);
+
+    try {
+      await scanPageForQrs(document);
+      expect(drawnSizes).toHaveLength(1);
+      expect(drawnSizes[0].w).toBeGreaterThanOrEqual(256);
+      expect(drawnSizes[0].h).toBeGreaterThanOrEqual(256);
+    } finally {
+      URL.createObjectURL = originalCreateObjectURL;
+      URL.revokeObjectURL = originalRevokeObjectURL;
+      globalThis.Image = OriginalImage;
     }
   });
 });
